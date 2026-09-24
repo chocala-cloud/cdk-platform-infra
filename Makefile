@@ -1,0 +1,42 @@
+CDK := npx --yes aws-cdk@2
+DEV_PROFILE := avila-labs-dev
+PROD_PROFILE := avila-labs-prod
+
+.PHONY: install format check-format lint typecheck test check synth diff-dev deploy-dev diff-prod deploy-prod
+
+install:
+	uv sync --all-groups
+	uv run pre-commit install
+
+format:
+	uv run ruff format .
+	uv run ruff check --fix .
+
+check-format:
+	uv run pre-commit run --all-files
+
+lint:
+	uv run ruff check .
+
+typecheck:
+	uv run mypy infra tests app.py
+
+test:
+	uv run pytest --cov
+
+check: check-format typecheck test synth
+
+synth:
+	$(CDK) synth --quiet
+
+diff-dev:
+	$(CDK) diff 'Platform*-dev' --profile $(DEV_PROFILE)
+
+deploy-dev:
+	$(CDK) deploy 'Platform*-dev' --profile $(DEV_PROFILE)
+
+diff-prod:
+	$(CDK) diff 'Platform*-prod' --profile $(PROD_PROFILE)
+
+deploy-prod:
+	$(CDK) deploy 'Platform*-prod' --profile $(PROD_PROFILE)

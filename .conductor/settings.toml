@@ -1,0 +1,81 @@
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+# Copied from the root checkout into each new local workspace; only gitignored files are copied.
+# Replaces Conductor's default ".env*" pattern, so root env files are listed explicitly.
+file_include_globs = """
+/.env*
+/dotenvs/**
+/docs/**
+/.conductor/settings.local.toml
+"""
+
+[git]
+# Overrides the user-level github_username prefix; branch names come only from rename_branch
+branch_prefix_type = "custom"
+branch_prefix = ""
+
+[prompts]
+# The rename runs in the background from the first message, so it cannot ask for a missing ticket
+rename_branch = """
+Name the branch `<type>/AVL-<n>-<short-kebab-summary>`, e.g. `feat/AVL-12-cognito-user-pool`.
+- type: feat, fix, chore, docs, refactor, test or ci
+- n: the AVL ticket number mentioned in the task. Never invent one; if none is mentioned, use `<type>/<short-kebab-summary>`.
+- short-kebab-summary: 2-5 lowercase English words separated by hyphens
+Return only the branch name.
+"""
+
+[scripts]
+# Per-workspace .venv and cdk.out, no ports or shared local services
+run_mode = "concurrent"
+
+# Scripts run in non-interactive zsh, where mise is not activated: tools go through `mise exec`.
+# Hooks are not installed here: pre-commit shares one hook across worktrees and pins it to
+# the installing venv, so it would break once that workspace is archived.
+setup = """
+set -e
+if [ -f mise.toml ]; then
+  mise trust --quiet
+  mise install
+fi
+if [ -f pyproject.toml ]; then
+  mise exec -- uv sync --all-groups
+else
+  echo "pyproject.toml not found; skipping uv sync"
+fi
+if [ -f .envrc ] && command -v direnv >/dev/null; then
+  direnv allow .
+fi
+"""
+
+archive = """
+if [ -f mise.toml ]; then
+  mise trust --untrust --quiet
+fi
+if [ -f .envrc ] && command -v direnv >/dev/null; then
+  direnv revoke .
+fi
+"""
+
+[scripts.run.check]
+command = "mise exec -- make check"
+default = true
+icon = "shield-check"
+
+[scripts.run.test]
+command = "mise exec -- make test"
+icon = "test-tube"
+
+[scripts.run.synth]
+command = "mise exec -- make synth"
+icon = "layers"
+
+# SSO profiles only exist on the Mac
+[scripts.run.diff-dev]
+available_in = [ "local" ]
+command = "mise exec -- make diff-dev"
+icon = "git-compare"
+
+[scripts.run.diff-prod]
+available_in = [ "local" ]
+command = "mise exec -- make diff-prod"
+icon = "git-compare"

@@ -1,0 +1,42 @@
+[project]
+name = "cdk-platform-infra"
+version = "0.1.0"
+description = "Shared platform infrastructure: DNS, certificates, Cognito, WAF"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "aws-cdk-lib>=2.200.0,<3",
+  "constructs>=10.4,<11",
+]
+
+[dependency-groups]
+test = ["pytest>=8.3", "pytest-cov>=6.0"]
+dev = ["ruff>=0.12", "mypy>=1.16", "pre-commit>=4.2"]
+
+[tool.uv]
+package = false
+default-groups = ["test", "dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers"
+markers = ["infra: assertions on synthesised CDK templates"]
+
+[tool.coverage.run]
+source = ["infra"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
