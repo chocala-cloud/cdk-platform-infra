@@ -66,8 +66,8 @@ def test_delegation_must_be_a_strict_subdomain(delegated: str) -> None:
 
 
 def test_termination_protection_is_derived_from_the_name() -> None:
-    assert create_config(name="prod", zone_name="example.com").termination_protection is True
-    assert create_config(name="dev").termination_protection is False
+    assert create_config(env_name="prod", zone_name="example.com").termination_protection is True
+    assert create_config(env_name="dev").termination_protection is False
 
 
 # --- environments (the real values) ---
@@ -76,7 +76,7 @@ def test_termination_protection_is_derived_from_the_name() -> None:
 def test_environments_are_dev_and_prod_keyed_by_name() -> None:
     assert set(environments) == {"dev", "prod"}
     for key, config in environments.items():
-        assert config.name == key
+        assert config.env_name == key
 
 
 def test_accounts_and_regions() -> None:

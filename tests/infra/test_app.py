@@ -1,15 +1,14 @@
 import pytest
-from aws_cdk import App
+from aws_cdk import Stack
 
-from infra.app_factory import add_platform_stacks
-from infra.config.environments import environments
+from app import build_app
 
 pytestmark = pytest.mark.infra
 
 
 def test_app_creates_one_stack_per_environment() -> None:
-    app = App()
-    stacks = [add_platform_stacks(app, config) for config in environments.values()]
+    app = build_app()
+    stacks = [child for child in app.node.children if isinstance(child, Stack)]
 
     assert sorted(
         (stack.stack_name, stack.account, stack.region, stack.termination_protection)

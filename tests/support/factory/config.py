@@ -12,12 +12,12 @@ TEST_NAME_SERVERS = (
 
 def create_config(
     *,
-    name: EnvironmentName = "dev",
+    env_name: EnvironmentName = "dev",
     zone_name: str = "dev.example.com",
     delegations: tuple[Delegation, ...] = (),
 ) -> EnvironmentConfig:
     return EnvironmentConfig(
-        name=name,
+        env_name=env_name,
         account=TEST_ACCOUNT,
         region="eu-west-1",
         zone=ZoneConfig(zone_id=TEST_ZONE_ID, zone_name=zone_name, delegations=delegations),

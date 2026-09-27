@@ -20,7 +20,7 @@ pytestmark = pytest.mark.infra
 def _synth(config: EnvironmentConfig) -> Template:
     stack = PlatformStack(
         create_app(),
-        f"Platform-{config.name}",
+        f"Platform-{config.env_name}",
         config=config,
         env=Environment(account=TEST_ACCOUNT, region=config.region),
     )
@@ -43,7 +43,7 @@ def dev() -> Template:
 def parent() -> Template:
     return _synth(
         create_config(
-            name="prod",
+            env_name="prod",
             zone_name="example.com",
             delegations=(Delegation(zone_name="dev.example.com", name_servers=TEST_NAME_SERVERS),),
         )

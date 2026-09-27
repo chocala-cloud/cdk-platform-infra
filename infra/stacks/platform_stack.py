@@ -1,13 +1,11 @@
 from typing import Any
 
-from aws_cdk import Duration, Stack
+from aws_cdk import Duration, Stack, Tags
 from aws_cdk import aws_route53 as route53
 from aws_cdk import aws_ssm as ssm
 from constructs import Construct
 
 from infra.config.environments import EnvironmentConfig
-from infra.config.parameters import ParameterNames
-from infra.stacks.common import apply_tags, import_zone
 
 
 class PlatformStack(Stack):
@@ -20,9 +18,13 @@ class PlatformStack(Stack):
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
-        # Add your stack resources here
 
-        zone = import_zone(self, config.zone)
+        # Created by hand and imported: recreating it would change its name servers
+        zone = route53.HostedZone.from_hosted_zone_attributes(
+            self, "Zone", hosted_zone_id=config.zone.zone_id, zone_name=config.zone.zone_name
+        )
+
+        # Only prod delegates a subdomain: dev.chocala.cloud lives in the dev account
         for index, delegation in enumerate(config.zone.delegations):
             route53.NsRecord(
                 self,
@@ -33,13 +35,19 @@ class PlatformStack(Stack):
                 ttl=Duration.days(2),
             )
 
-        names = ParameterNames(config.name)
-        for parameter_id, parameter_name, value in (
-            ("ZoneIdParameter", names.zone_id, config.zone.zone_id),
-            ("ZoneNameParameter", names.zone_name, config.zone.zone_name),
-        ):
-            ssm.StringParameter(
-                self, parameter_id, parameter_name=parameter_name, string_value=value
-            )
+        ssm.StringParameter(
+            self,
+            "ZoneIdParameter",
+            parameter_name=f"/avila-labs/{config.env_name}/dns/zone-id",
+            string_value=config.zone.zone_id,
+        )
+        ssm.StringParameter(
+            self,
+            "ZoneNameParameter",
+            parameter_name=f"/avila-labs/{config.env_name}/dns/zone-name",
+            string_value=config.zone.zone_name,
+        )
 
-        apply_tags(self, config.name)
+        Tags.of(self).add("Project", "cdk-platform-infra")
+        Tags.of(self).add("Environment", config.env_name)
+        Tags.of(self).add("ManagedBy", "cdk")

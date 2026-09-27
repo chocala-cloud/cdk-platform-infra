@@ -53,25 +53,25 @@ class ZoneConfig:
 
 @dataclass(frozen=True)
 class EnvironmentConfig:
-    name: EnvironmentName
+    env_name: EnvironmentName
     account: str
     region: str
     zone: ZoneConfig
 
     @property
     def termination_protection(self) -> bool:
-        return self.name == "prod"
+        return self.env_name == "prod"
 
 
 environments: dict[EnvironmentName, EnvironmentConfig] = {
     "dev": EnvironmentConfig(
-        name="dev",
+        env_name="dev",
         account="068889454979",
         region=REGION,
         zone=ZoneConfig(zone_id=DEV_ZONE_ID, zone_name="dev.chocala.cloud"),
     ),
     "prod": EnvironmentConfig(
-        name="prod",
+        env_name="prod",
         account="792289066708",
         region=REGION,
         zone=ZoneConfig(

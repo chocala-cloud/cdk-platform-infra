@@ -21,22 +21,28 @@ Rationale: `docs/superpowers/specs/2026-09-24-platform-infra-foundation-design.m
 
 ## Cross-repo contract
 
-- Build SSM paths only through `ParameterNames` (`infra/config/parameters.py`). No `/avila-labs/...` literal elsewhere outside `tests/`.
+- SSM paths are written inline where the parameter is created: `f"/avila-labs/{config.env_name}/<area>/<name>"`. Every published path is pinned by an exact-name assertion in the stack's test.
 - Never rename or remove a published parameter without updating its consumers first. `/avila-labs/<env>/waf/amplify-web-acl-arn` is read by web-subscriptions.
 - No CloudFormation exports (`CfnOutput(export_name=...)`) for values other repos consume.
 - Values between this repo's own stacks in different regions: `cross_region_references=True`.
+
+## Code style
+
+- Linear stacks: declare each resource explicitly, top to bottom, in the stack that owns it. No helper modules for one-liners, no loops over tuples of (id, name, value), no builder function per item.
+- A custom construct or helper only when the same shape is used in 2+ places. Say why in one line.
+- Never change a deployed construct ID when refactoring: CloudFormation would replace the resource. A refactor is proven by an unchanged `make diff-prod`.
 
 ## Resources
 
 - Stateful resources (User Pool) keep `RemovalPolicy.RETAIN` and deletion protection in every environment.
 - CloudFront-scope resources (certificates for CloudFront or Cognito custom domains, `CLOUDFRONT` web ACLs) go only in `PlatformEdgeStack` (us-east-1).
-- Every stack calls `apply_tags`.
+- Every stack tags itself with `Project`, `Environment` and `ManagedBy` (three `Tags.of(self).add(...)` lines).
 
 ## Tests
 
 - Every infra change ships with an assertion in `tests/infra/`. Each module declares `pytestmark = pytest.mark.infra`.
-- Build configs with `tests.support.config_factory.make_config`. Only `test_environments.py` and `test_app.py` use the real `environments`.
-- Build apps with `tests.support.cdk_app.make_app()` (feature flags from `cdk.json`). Never a bare `App()`: the tested template would differ from the deployed one.
+- Build configs with `tests.support.factory.config.create_config`. Only `test_environments.py` and `test_app.py` use the real `environments`.
+- Build apps with `tests.support.cdk_app.create_app()` (feature flags from `cdk.json`). Never a bare `App()` in stack tests: the tested template would differ from the deployed one. (`app.py`'s `build_app()` uses a bare `App()` on purpose: the CLI injects `cdk.json`'s context when it runs it.)
 - Use structured matchers (`has_resource_properties`, `find_resources`, `resource_count_is`). No substring checks on rendered JSON.
 - Absence: `has_resource_properties` passes when any one resource matches, so never wrap it in `Match.not_`. Use `resource_count_is(type, 0)`, or enumerate `find_resources` and assert the collection is non-empty before asserting over it.
 - Coverage on `infra/` stays at or above 90 %.
