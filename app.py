@@ -1,7 +1,9 @@
 from aws_cdk import App
 
-from infra.stacks.cdk_platform_infra_stack import CdkPlatformInfraStack
+from infra.app_factory import add_platform_stacks
+from infra.config.environments import environments
 
 app = App()
-CdkPlatformInfraStack(app, "CdkPlatformInfraStack")
+for config in environments.values():
+    add_platform_stacks(app, config)
 app.synth()
