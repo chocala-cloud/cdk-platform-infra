@@ -35,7 +35,7 @@ Rationale: `docs/superpowers/specs/2026-09-24-platform-infra-foundation-design.m
 ## Resources
 
 - Stateful resources (User Pool) keep `RemovalPolicy.RETAIN` and deletion protection in every environment.
-- CloudFront-scope resources (certificates for CloudFront or Cognito custom domains, `CLOUDFRONT` web ACLs) go only in `PlatformEdgeStack` (us-east-1).
+- CloudFront-scope resources (certificates for CloudFront or Cognito custom domains, `CLOUDFRONT` web ACLs) go only in `PlatformGlobalStack` (us-east-1).
 - Every stack tags itself with `Project`, `Environment` and `ManagedBy` (three `Tags.of(self).add(...)` lines).
 
 ## Tests
