@@ -15,8 +15,7 @@ Rationale: `docs/superpowers/specs/2026-09-24-platform-infra-foundation-design.m
 
 - Never use `from_lookup`, `Fn.import_value` or any context lookup. `make synth` must work without AWS credentials.
 - Import hosted zones with `HostedZone.from_hosted_zone_attributes`. Never create `route53.HostedZone` or `route53.PublicHostedZone`.
-- Accounts, regions, zone IDs and name servers live only in `infra/config/dev.toml` / `prod.toml`. No such literals in Python (stacks, constructs or `environments.py`).
-- Every TOML key is required and read through the loader in `environments.py` (`_require`, `_strings`, `_tables`, `_reject_unknown`). A new config field means: dataclass field, `_load_*` line, allowed-keys set, both TOML files, `make_config`, and a loader test.
+- Accounts, regions, zone IDs and name servers live only in `infra/config/environments.py`. No such literals in stacks or constructs.
 - Never read config from environment variables or `.envrc`: one synth builds both environments.
 - A new config field validates in `__post_init__`, raises `ValueError`, and gets a test for the rejection.
 
