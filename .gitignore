@@ -6,6 +6,8 @@ docs/
 .env.*
 dotenvs/
 .conductor/settings.local.toml
+# Worktrees created by .orca/new-worktree.sh (and Orca)
+.development/worktrees/
 
 .venv/
 __pycache__/
