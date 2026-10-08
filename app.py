@@ -1,12 +1,21 @@
 from aws_cdk import App, Environment
 
-from infra.config.environments import environments
+from infra.config.environments import GLOBAL_REGION, environments
+from infra.stacks.platform_global_stack import PlatformGlobalStack
 from infra.stacks.platform_stack import PlatformStack
 
 
 def build_app() -> App:
     app = App()
     for config in environments.values():
+        PlatformGlobalStack(
+            app,
+            f"PlatformGlobal-{config.env_name}",
+            config=config,
+            env=Environment(account=config.account, region=GLOBAL_REGION),
+            termination_protection=config.termination_protection,
+            description=f"Platform global ({config.env_name}): wildcard certificate",
+        )
         PlatformStack(
             app,
             f"Platform-{config.env_name}",

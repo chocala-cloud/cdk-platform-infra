@@ -38,13 +38,13 @@ class PlatformStack(Stack):
         ssm.StringParameter(
             self,
             "ZoneIdParameter",
-            parameter_name=f"/avila-labs/{config.env_name}/dns/zone-id",
+            parameter_name=f"/avila-labs/{config.env_name}/cdk-platform-infra/dns/zone-id",
             string_value=config.zone.zone_id,
         )
         ssm.StringParameter(
             self,
             "ZoneNameParameter",
-            parameter_name=f"/avila-labs/{config.env_name}/dns/zone-name",
+            parameter_name=f"/avila-labs/{config.env_name}/cdk-platform-infra/dns/zone-name",
             string_value=config.zone.zone_name,
         )
 

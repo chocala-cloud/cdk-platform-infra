@@ -4,6 +4,9 @@ from typing import Literal
 
 EnvironmentName = Literal["dev", "prod"]
 
+# Cloudfront certificates and web ACLs from us-east-1
+GLOBAL_REGION = "us-east-1"
+
 _EXPRESSION_ZONE_ID = re.compile(r"Z[A-Z0-9]+")
 _EXPRESSION_DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")
 

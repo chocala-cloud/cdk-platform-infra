@@ -75,8 +75,8 @@ def test_parent_zone_delegates_the_child_zone(parent: Template) -> None:
 
 def test_publishes_the_zone(dev: Template) -> None:
     assert _parameters(dev) == {
-        "/avila-labs/dev/dns/zone-id": TEST_ZONE_ID,
-        "/avila-labs/dev/dns/zone-name": "dev.example.com",
+        "/avila-labs/dev/cdk-platform-infra/dns/zone-id": TEST_ZONE_ID,
+        "/avila-labs/dev/cdk-platform-infra/dns/zone-name": "dev.example.com",
     }
 
 
