@@ -21,14 +21,15 @@ Rationale: `docs/superpowers/specs/2026-09-24-platform-infra-foundation-design.m
 
 ## Cross-repo contract
 
-- SSM paths are written inline where the parameter is created: `f"/avila-labs/{config.env_name}/cdk-platform-infra/<area>/<name>"` (`/avila-labs/<env>/<producer-repo>/<area>/<name>`; Secrets Manager names use the same scheme without the leading slash). Every published path is pinned by an exact-name assertion in the stack's test.
-- Never rename or remove a published parameter without updating its consumers first. `/avila-labs/<env>/cdk-platform-infra/waf/amplify-web-acl-arn` is read by web-subscriptions.
+- SSM paths are written inline where the parameter is created: `f"/avila-labs/{environmentConfig.env_slug}/cdk-platform-infra/<area>/<name>"` (`/avila-labs/<env-slug>/<producer-repo>/<area>/<name>`, with `env_slug` `development|production`; Secrets Manager names use the same scheme without the leading slash). Every published path is pinned by an exact-name assertion in the stack's test.
+- Never rename or remove a published parameter without updating its consumers first. `/avila-labs/<env-slug>/cdk-platform-infra/waf/amplify-web-acl-arn` is read by web-subscriptions.
 - No CloudFormation exports (`CfnOutput(export_name=...)`) for values other repos consume.
 - Values between this repo's own stacks in different regions: `cross_region_references=True`.
 
 ## Code style
 
-- Linear stacks: declare each resource explicitly, top to bottom, in the stack that owns it. No helper modules for one-liners, no loops over tuples of (id, name, value), no builder function per item.
+- Stacks read top to bottom: `__init__` shows the steps in order. A long feature may move to one private method that builds that whole feature (e.g. `_add_amplify_web_acl()` creates the IP sets, the web ACL and its SSM parameter), called from `__init__` in its place.
+- Inside the stack or that method, declare each resource explicitly, top to bottom. No helper modules for one-liners, no loops over tuples of (id, name, value), no builder function per item (one per WAF rule, one per parameter).
 - A custom construct or helper only when the same shape is used in 2+ places. Say why in one line.
 - Never change a deployed construct ID when refactoring: CloudFormation would replace the resource. A refactor is proven by an unchanged `make diff-prod`.
 
@@ -36,7 +37,8 @@ Rationale: `docs/superpowers/specs/2026-09-24-platform-infra-foundation-design.m
 
 - Stateful resources (User Pool) keep `RemovalPolicy.RETAIN` and deletion protection in every environment.
 - CloudFront-scope resources (certificates for CloudFront or Cognito custom domains, `CLOUDFRONT` web ACLs) go only in `PlatformGlobalStack` (us-east-1).
-- Every stack tags itself with `Project`, `Environment` and `ManagedBy` (three `Tags.of(self).add(...)` lines).
+- Every stack tags itself with `Project`, `Environment` (`environmentConfig.env`: `DEVELOPMENT|PRODUCTION`) and `ManagedBy` (three `Tags.of(self).add(...)` lines).
+- Stack names use the slug: `Platform-<env-slug>`, `PlatformGlobal-<env-slug>`.
 
 ## Tests
 

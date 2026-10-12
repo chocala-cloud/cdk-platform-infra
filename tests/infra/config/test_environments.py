@@ -2,7 +2,13 @@ import dataclasses
 
 import pytest
 
-from infra.config.environments import Delegation, ZoneConfig, environments
+from infra.config.environments import (
+    Delegation,
+    OriginVerifyMode,
+    WafConfig,
+    ZoneConfig,
+    environments,
+)
 from tests.support.factory.config import TEST_NAME_SERVERS, TEST_ZONE_ID, create_config
 
 pytestmark = pytest.mark.infra
@@ -65,35 +71,128 @@ def test_delegation_must_be_a_strict_subdomain(delegated: str) -> None:
         )
 
 
+def test_slug_must_be_the_lowercase_name() -> None:
+    with pytest.raises(ValueError, match="env_slug 'development' must be 'production'"):
+        create_config(env="PRODUCTION", env_slug="development")
+
+
 def test_termination_protection_is_derived_from_the_name() -> None:
-    assert create_config(env_name="prod", zone_name="example.com").termination_protection is True
-    assert create_config(env_name="dev").termination_protection is False
+    assert (
+        create_config(
+            env="PRODUCTION", env_slug="production", zone_name="example.com"
+        ).termination_protection
+        is True
+    )
+    assert (
+        create_config(
+            env="DEVELOPMENT", env_slug="development", zone_name="example.com"
+        ).termination_protection
+        is False
+    )
 
 
 # --- environments (the real values) ---
 
 
-def test_environments_are_dev_and_prod_keyed_by_name() -> None:
-    assert set(environments) == {"dev", "prod"}
+def test_environments_are_keyed_by_name_with_their_slug() -> None:
+    assert set(environments) == {"DEVELOPMENT", "PRODUCTION"}
     for key, config in environments.items():
-        assert config.env_name == key
+        assert config.env == key
+        assert config.env_slug == key.lower()
 
 
 def test_accounts_and_regions() -> None:
-    assert environments["dev"].account == "068889454979"
-    assert environments["prod"].account == "792289066708"
+    assert environments["DEVELOPMENT"].account == "068889454979"
+    assert environments["PRODUCTION"].account == "792289066708"
     assert {config.region for config in environments.values()} == {"eu-west-1"}
 
 
 def test_zones() -> None:
-    assert environments["dev"].zone.zone_name == "dev.chocala.cloud"
-    assert environments["prod"].zone.zone_name == "chocala.cloud"
+    assert environments["DEVELOPMENT"].zone.zone_name == "dev.chocala.cloud"
+    assert environments["PRODUCTION"].zone.zone_name == "chocala.cloud"
 
 
 def test_prod_delegates_exactly_the_dev_zone() -> None:
-    delegations = environments["prod"].zone.delegations
-    assert [d.zone_name for d in delegations] == [environments["dev"].zone.zone_name]
+    delegations = environments["PRODUCTION"].zone.delegations
+    assert [d.zone_name for d in delegations] == [environments["DEVELOPMENT"].zone.zone_name]
 
 
 def test_dev_delegates_nothing() -> None:
-    assert environments["dev"].zone.delegations == ()
+    assert environments["DEVELOPMENT"].zone.delegations == ()
+
+
+# --- WafConfig ---
+
+
+def test_waf_rejects_rate_limit_below_aws_minimum() -> None:
+    with pytest.raises(ValueError, match="rate limit"):
+        WafConfig(enabled=True, origin_verify="off", rate_limit=9, rate_window_sec=300)
+
+
+def test_waf_rejects_an_unsupported_rate_window() -> None:
+    with pytest.raises(ValueError, match="rate window must be one of"):
+        WafConfig(enabled=True, origin_verify="off", rate_limit=1000, rate_window_sec=90)
+
+
+@pytest.mark.parametrize(
+    ("ipv4", "ipv6", "message"),
+    [
+        (("203.0.113.7",), (), "CIDR notation"),
+        (("203.0.113.7/24",), (), "host bits"),
+        (("2001:db8::/32",), (), "not IPv4"),
+        ((), ("203.0.113.0/24",), "not IPv6"),
+        (("not-an-ip/32",), (), "does not appear"),
+    ],
+)
+def test_waf_rejects_invalid_cidrs(
+    ipv4: tuple[str, ...], ipv6: tuple[str, ...], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        WafConfig(
+            enabled=True,
+            origin_verify="off",
+            rate_limit=300,
+            rate_window_sec=60,
+            blocked_ipv4=ipv4,
+            blocked_ipv6=ipv6,
+        )
+
+
+def test_waf_accepts_valid_cidrs() -> None:
+    waf = WafConfig(
+        enabled=True,
+        origin_verify="insert",
+        rate_limit=300,
+        rate_window_sec=60,
+        blocked_ipv4=("203.0.113.0/24", "198.51.100.7/32"),
+        blocked_ipv6=("2001:db8::/32",),
+    )
+    assert waf.blocked_ipv4 == ("203.0.113.0/24", "198.51.100.7/32")
+
+
+@pytest.mark.parametrize("mode", ["insert", "enforce"])
+def test_origin_verify_needs_the_web_acl(mode: OriginVerifyMode) -> None:
+    with pytest.raises(ValueError, match="needs the web ACL"):
+        WafConfig(enabled=False, origin_verify=mode, rate_limit=300, rate_window_sec=60)
+
+
+def test_waf_rejects_an_unknown_origin_verify_mode() -> None:
+    with pytest.raises(ValueError, match="origin_verify mode"):
+        WafConfig(
+            enabled=True,
+            origin_verify="on",  # type: ignore[arg-type]  # asserting the runtime check
+            rate_limit=300,
+            rate_window_sec=60,
+        )
+
+
+def test_waf_starts_disabled_everywhere() -> None:
+    for config in environments.values():
+        assert (config.waf.enabled, config.waf.origin_verify) == (False, "off")
+
+
+def test_waf_rate_limits() -> None:
+    development = environments["DEVELOPMENT"].waf
+    production = environments["PRODUCTION"].waf
+    assert (development.rate_limit, development.rate_window_sec) == (300, 60)
+    assert (production.rate_limit, production.rate_window_sec) == (600, 60)

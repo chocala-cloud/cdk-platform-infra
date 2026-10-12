@@ -10,19 +10,19 @@ def build_app() -> App:
     for config in environments.values():
         PlatformGlobalStack(
             app,
-            f"PlatformGlobal-{config.env_name}",
-            config=config,
+            f"PlatformGlobal-{config.env_slug}",
+            environment_config=config,
             env=Environment(account=config.account, region=GLOBAL_REGION),
             termination_protection=config.termination_protection,
-            description=f"Platform global ({config.env_name}): wildcard certificate",
+            description=f"Platform global ({config.env}): wildcard certificate",
         )
         PlatformStack(
             app,
-            f"Platform-{config.env_name}",
-            config=config,
+            f"Platform-{config.env_slug}",
+            environment_config=config,
             env=Environment(account=config.account, region=config.region),
             termination_protection=config.termination_protection,
-            description=f"Platform ({config.env_name}): DNS delegation and SSM contract",
+            description=f"Platform ({config.env}): DNS delegation and SSM contract",
         )
     return app
 

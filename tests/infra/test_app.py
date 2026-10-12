@@ -14,10 +14,10 @@ def test_app_creates_both_stacks_for_every_environment() -> None:
         (stack.stack_name, stack.account, stack.region, stack.termination_protection)
         for stack in stacks
     ) == [
-        ("Platform-dev", "068889454979", "eu-west-1", False),
-        ("Platform-prod", "792289066708", "eu-west-1", True),
-        ("PlatformGlobal-dev", "068889454979", "us-east-1", False),
-        ("PlatformGlobal-prod", "792289066708", "us-east-1", True),
+        ("Platform-development", "068889454979", "eu-west-1", False),
+        ("Platform-production", "792289066708", "eu-west-1", True),
+        ("PlatformGlobal-development", "068889454979", "us-east-1", False),
+        ("PlatformGlobal-production", "792289066708", "us-east-1", True),
     ]
 
     app.synth()
