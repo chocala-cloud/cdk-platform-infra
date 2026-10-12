@@ -48,14 +48,12 @@ def create_cognito(
     ses_email_enabled: bool = False,
     email_otp_enabled: bool = False,
     custom_domain_enabled: bool = False,
-    auth_subdomain: str = "auth",
 ) -> CognitoConfig:
     return CognitoConfig(
         prefix_domain=prefix_domain,
         ses_email_enabled=ses_email_enabled,
         email_otp_enabled=email_otp_enabled,
         custom_domain_enabled=custom_domain_enabled,
-        auth_subdomain=auth_subdomain,
     )
 
 

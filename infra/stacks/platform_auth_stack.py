@@ -11,6 +11,8 @@ from constructs import Construct
 
 from infra.config.environment import EnvironmentConfig
 
+_AUTH_SUBDOMAIN = "auth"
+
 
 class PlatformAuthStack(Stack):
     def __init__(
@@ -104,7 +106,7 @@ class PlatformAuthStack(Stack):
         )
 
         if environment_config.cognito.custom_domain_enabled:
-            custom_domain_name = f"{environment_config.cognito.auth_subdomain}.{zone_name}"
+            custom_domain_name = f"{_AUTH_SUBDOMAIN}.{zone_name}"
             custom_domain = cognito.UserPoolDomain(
                 self,
                 "CustomDomain",

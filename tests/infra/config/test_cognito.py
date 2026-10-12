@@ -75,20 +75,7 @@ def test_ses_email_can_be_enabled_without_email_otp() -> None:
     assert (cognito.ses_email_enabled, cognito.email_otp_enabled) == (True, False)
 
 
-def test_cognito_keeps_its_custom_domain_values() -> None:
-    cognito = create_cognito(custom_domain_enabled=True, auth_subdomain="login")
+def test_cognito_keeps_its_custom_domain_flag() -> None:
+    cognito = create_cognito(custom_domain_enabled=True)
 
-    assert (cognito.custom_domain_enabled, cognito.auth_subdomain) == (True, "login")
-
-
-@pytest.mark.parametrize(
-    "subdomain",
-    ["", "Auth", "auth.login", "-auth", "auth_login"],
-    ids=["empty", "uppercase", "two-labels", "leading-hyphen", "underscore"],
-)
-def test_auth_subdomain_rejects_what_is_not_a_lowercase_dns_label(subdomain: str) -> None:
-    with pytest.raises(
-        ValueError,
-        match=rf"^auth subdomain {re.escape(repr(subdomain))} is not a lowercase DNS label$",
-    ):
-        create_cognito(custom_domain_enabled=True, auth_subdomain=subdomain)
+    assert cognito.custom_domain_enabled is True

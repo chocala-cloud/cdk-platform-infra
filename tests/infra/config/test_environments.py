@@ -48,7 +48,4 @@ def test_waf_rate_limits() -> None:
 
 def test_cognito_custom_domain_starts_disabled_everywhere() -> None:
     for config in environments.values():
-        assert (config.cognito.custom_domain_enabled, config.cognito.auth_subdomain) == (
-            False,
-            "auth",
-        )
+        assert config.cognito.custom_domain_enabled is False

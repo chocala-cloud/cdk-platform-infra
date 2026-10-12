@@ -13,7 +13,6 @@ class CognitoConfig:
     custom_domain_enabled: bool
     ses_email_enabled: bool
     email_otp_enabled: bool
-    auth_subdomain: str = "auth"
 
     def __post_init__(self) -> None:
         if len(self.prefix_domain) > COGNITO_PREFIX_MAX_LENGTH:
@@ -33,5 +32,3 @@ class CognitoConfig:
             raise ValueError(
                 "email_otp_enabled needs ses_email_enabled: Cognito sends OTP only through SES"
             )
-        if not _EXPRESSION_LABEL.fullmatch(self.auth_subdomain):
-            raise ValueError(f"auth subdomain {self.auth_subdomain!r} is not a lowercase DNS label")
