@@ -2,7 +2,8 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-EnvironmentName = Literal["dev", "prod"]
+EnvironmentName = Literal["DEVELOPMENT", "PRODUCTION"]
+EnvironmentSlug = Literal["development", "production"]
 
 # Cloudfront certificates and web ACLs from us-east-1
 GLOBAL_REGION = "us-east-1"
@@ -56,25 +57,33 @@ class ZoneConfig:
 
 @dataclass(frozen=True)
 class EnvironmentConfig:
-    env_name: EnvironmentName
+    env: EnvironmentName
+    env_slug: EnvironmentSlug
     account: str
     region: str
     zone: ZoneConfig
 
+    def __post_init__(self) -> None:
+        # The slug builds SSM paths, secret names and stack names: always the lowercase name
+        if self.env_slug != self.env.lower():
+            raise ValueError(f"env_slug {self.env_slug!r} must be {self.env.lower()!r}")
+
     @property
     def termination_protection(self) -> bool:
-        return self.env_name == "prod"
+        return self.env_slug == "production"
 
 
 environments: dict[EnvironmentName, EnvironmentConfig] = {
-    "dev": EnvironmentConfig(
-        env_name="dev",
+    "DEVELOPMENT": EnvironmentConfig(
+        env="DEVELOPMENT",
+        env_slug="development",
         account="068889454979",
         region=REGION,
         zone=ZoneConfig(zone_id=DEV_ZONE_ID, zone_name="dev.chocala.cloud"),
     ),
-    "prod": EnvironmentConfig(
-        env_name="prod",
+    "PRODUCTION": EnvironmentConfig(
+        env="PRODUCTION",
+        env_slug="production",
         account="792289066708",
         region=REGION,
         zone=ZoneConfig(

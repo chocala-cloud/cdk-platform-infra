@@ -15,30 +15,33 @@ class PlatformGlobalStack(Stack):
         scope: Construct,
         construct_id: str,
         *,
-        config: EnvironmentConfig,
+        environmentConfig: EnvironmentConfig,
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         zone = route53.HostedZone.from_hosted_zone_attributes(
-            self, "Zone", hosted_zone_id=config.zone.zone_id, zone_name=config.zone.zone_name
+            self,
+            "Zone",
+            hosted_zone_id=environmentConfig.zone.zone_id,
+            zone_name=environmentConfig.zone.zone_name,
         )
 
         self.certificate = acm.Certificate(
             self,
             "WildcardCertificate",
-            domain_name=f"*.{config.zone.zone_name}",
-            subject_alternative_names=[config.zone.zone_name],
+            domain_name=f"*.{environmentConfig.zone.zone_name}",
+            subject_alternative_names=[environmentConfig.zone.zone_name],
             validation=acm.CertificateValidation.from_dns(zone),
         )
 
         ssm.StringParameter(
             self,
             "WildcardCertificateArnParameter",
-            parameter_name=f"/avila-labs/{config.env_name}/cdk-platform-infra/acm/wildcard-certificate-arn",
+            parameter_name=f"/avila-labs/{environmentConfig.env_slug}/cdk-platform-infra/acm/wildcard-certificate-arn",
             string_value=self.certificate.certificate_arn,
         )
 
         Tags.of(self).add("Project", "cdk-platform-infra")
-        Tags.of(self).add("Environment", config.env_name)
+        Tags.of(self).add("Environment", environmentConfig.env)
         Tags.of(self).add("ManagedBy", "cdk")

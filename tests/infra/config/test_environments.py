@@ -65,35 +65,51 @@ def test_delegation_must_be_a_strict_subdomain(delegated: str) -> None:
         )
 
 
+def test_slug_must_be_the_lowercase_name() -> None:
+    with pytest.raises(ValueError, match="env_slug 'development' must be 'production'"):
+        create_config(env="PRODUCTION", env_slug="development")
+
+
 def test_termination_protection_is_derived_from_the_name() -> None:
-    assert create_config(env_name="prod", zone_name="example.com").termination_protection is True
-    assert create_config(env_name="dev").termination_protection is False
+    assert (
+        create_config(
+            env="PRODUCTION", env_slug="production", zone_name="example.com"
+        ).termination_protection
+        is True
+    )
+    assert (
+        create_config(
+            env="DEVELOPMENT", env_slug="development", zone_name="example.com"
+        ).termination_protection
+        is False
+    )
 
 
 # --- environments (the real values) ---
 
 
-def test_environments_are_dev_and_prod_keyed_by_name() -> None:
-    assert set(environments) == {"dev", "prod"}
+def test_environments_are_keyed_by_name_with_their_slug() -> None:
+    assert set(environments) == {"DEVELOPMENT", "PRODUCTION"}
     for key, config in environments.items():
-        assert config.env_name == key
+        assert config.env == key
+        assert config.env_slug == key.lower()
 
 
 def test_accounts_and_regions() -> None:
-    assert environments["dev"].account == "068889454979"
-    assert environments["prod"].account == "792289066708"
+    assert environments["DEVELOPMENT"].account == "068889454979"
+    assert environments["PRODUCTION"].account == "792289066708"
     assert {config.region for config in environments.values()} == {"eu-west-1"}
 
 
 def test_zones() -> None:
-    assert environments["dev"].zone.zone_name == "dev.chocala.cloud"
-    assert environments["prod"].zone.zone_name == "chocala.cloud"
+    assert environments["DEVELOPMENT"].zone.zone_name == "dev.chocala.cloud"
+    assert environments["PRODUCTION"].zone.zone_name == "chocala.cloud"
 
 
 def test_prod_delegates_exactly_the_dev_zone() -> None:
-    delegations = environments["prod"].zone.delegations
-    assert [d.zone_name for d in delegations] == [environments["dev"].zone.zone_name]
+    delegations = environments["PRODUCTION"].zone.delegations
+    assert [d.zone_name for d in delegations] == [environments["DEVELOPMENT"].zone.zone_name]
 
 
 def test_dev_delegates_nothing() -> None:
-    assert environments["dev"].zone.delegations == ()
+    assert environments["DEVELOPMENT"].zone.delegations == ()

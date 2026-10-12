@@ -14,18 +14,21 @@ class PlatformStack(Stack):
         scope: Construct,
         construct_id: str,
         *,
-        config: EnvironmentConfig,
+        environmentConfig: EnvironmentConfig,
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
         # Created by hand and imported: recreating it would change its name servers
         zone = route53.HostedZone.from_hosted_zone_attributes(
-            self, "Zone", hosted_zone_id=config.zone.zone_id, zone_name=config.zone.zone_name
+            self,
+            "Zone",
+            hosted_zone_id=environmentConfig.zone.zone_id,
+            zone_name=environmentConfig.zone.zone_name,
         )
 
         # Only prod delegates a subdomain: dev.chocala.cloud lives in the dev account
-        for index, delegation in enumerate(config.zone.delegations):
+        for index, delegation in enumerate(environmentConfig.zone.delegations):
             route53.NsRecord(
                 self,
                 f"Delegation-{index}",
@@ -38,16 +41,16 @@ class PlatformStack(Stack):
         ssm.StringParameter(
             self,
             "ZoneIdParameter",
-            parameter_name=f"/avila-labs/{config.env_name}/cdk-platform-infra/dns/zone-id",
-            string_value=config.zone.zone_id,
+            parameter_name=f"/avila-labs/{environmentConfig.env_slug}/cdk-platform-infra/dns/zone-id",
+            string_value=environmentConfig.zone.zone_id,
         )
         ssm.StringParameter(
             self,
             "ZoneNameParameter",
-            parameter_name=f"/avila-labs/{config.env_name}/cdk-platform-infra/dns/zone-name",
-            string_value=config.zone.zone_name,
+            parameter_name=f"/avila-labs/{environmentConfig.env_slug}/cdk-platform-infra/dns/zone-name",
+            string_value=environmentConfig.zone.zone_name,
         )
 
         Tags.of(self).add("Project", "cdk-platform-infra")
-        Tags.of(self).add("Environment", config.env_name)
+        Tags.of(self).add("Environment", environmentConfig.env)
         Tags.of(self).add("ManagedBy", "cdk")

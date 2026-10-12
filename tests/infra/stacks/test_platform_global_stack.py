@@ -14,8 +14,8 @@ pytestmark = pytest.mark.infra
 def stack() -> PlatformGlobalStack:
     return PlatformGlobalStack(
         create_app(),
-        "PlatformGlobal-dev",
-        config=create_config(),
+        "PlatformGlobal-development",
+        environmentConfig=create_config(),
         env=Environment(account=TEST_ACCOUNT, region=GLOBAL_REGION),
     )
 
@@ -60,7 +60,7 @@ def test_publishes_the_certificate_arn(template: Template) -> None:
     template.has_resource_properties(
         "AWS::SSM::Parameter",
         {
-            "Name": "/avila-labs/dev/cdk-platform-infra/acm/wildcard-certificate-arn",
+            "Name": "/avila-labs/development/cdk-platform-infra/acm/wildcard-certificate-arn",
             "Type": "String",
             "Value": {"Ref": certificate},
         },
@@ -73,7 +73,7 @@ def test_certificate_is_tagged(template: Template) -> None:
         {
             "Tags": Match.array_with(
                 [
-                    {"Key": "Environment", "Value": "dev"},
+                    {"Key": "Environment", "Value": "DEVELOPMENT"},
                     {"Key": "ManagedBy", "Value": "cdk"},
                     {"Key": "Project", "Value": "cdk-platform-infra"},
                 ]

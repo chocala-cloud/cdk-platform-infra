@@ -30,13 +30,13 @@ synth:
 	$(CDK) synth --quiet
 
 diff-dev:
-	$(CDK) diff 'Platform*-dev' --profile $(DEV_PROFILE)
+	$(CDK) diff 'Platform*-development' --profile $(DEV_PROFILE)
 
 deploy-dev:
-	$(CDK) deploy 'Platform*-dev' --profile $(DEV_PROFILE)
+	$(CDK) deploy 'Platform*-development' --profile $(DEV_PROFILE)
 
 diff-prod:
-	$(CDK) diff 'Platform*-prod' --profile $(PROD_PROFILE)
+	$(CDK) diff 'Platform*-production' --profile $(PROD_PROFILE)
 
 deploy-prod:
-	$(CDK) deploy 'Platform*-prod' --profile $(PROD_PROFILE)
+	$(CDK) deploy 'Platform*-production' --profile $(PROD_PROFILE)
