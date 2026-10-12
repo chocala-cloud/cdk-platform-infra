@@ -2,7 +2,7 @@ CDK := npx --yes aws-cdk@2
 DEV_PROFILE := avila-labs-dev
 PROD_PROFILE := avila-labs-prod
 
-.PHONY: install format check-format lint typecheck test check synth diff-dev deploy-dev diff-prod deploy-prod
+.PHONY: install format check-format lint typecheck conventions test mutation check synth diff-dev deploy-dev diff-prod deploy-prod
 
 install:
 	uv sync --all-groups
@@ -21,10 +21,19 @@ lint:
 typecheck:
 	uv run mypy infra tests app.py
 
+conventions:
+	uv run complexipy
+
 test:
 	uv run pytest --cov
 
-check: check-format typecheck test synth
+# One child: parallel forks share the jsii Node process and report false kills
+mutation:
+	rm -rf mutants
+	uv run mutmut run --max-children 1 $(MUTANTS)
+	uv run mutmut results
+
+check: check-format typecheck conventions test synth
 
 synth:
 	$(CDK) synth --quiet

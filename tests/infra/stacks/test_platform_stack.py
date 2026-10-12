@@ -4,14 +4,18 @@ import pytest
 from aws_cdk import Environment
 from aws_cdk.assertions import Match, Template
 
-from infra.config.environments import Delegation, EnvironmentConfig
+from infra.config.environments import EnvironmentConfig
 from infra.stacks.platform_stack import PlatformStack
 from tests.support.cdk_app import create_app
 from tests.support.factory.config import (
     TEST_ACCOUNT,
     TEST_NAME_SERVERS,
+    TEST_PARENT_ZONE_NAME,
     TEST_ZONE_ID,
     create_config,
+    create_delegation,
+    create_waf,
+    create_zone,
 )
 
 pytestmark = pytest.mark.infra
@@ -34,19 +38,17 @@ def _parameters(template: Template) -> dict[str, Any]:
     }
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def dev() -> Template:
     return _synth(create_config())
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def parent() -> Template:
     return _synth(
         create_config(
             env="PRODUCTION",
-            env_slug="production",
-            zone_name="example.com",
-            delegations=(Delegation(zone_name="dev.example.com", name_servers=TEST_NAME_SERVERS),),
+            zone=create_zone(zone_name=TEST_PARENT_ZONE_NAME, delegations=(create_delegation(),)),
         )
     )
 
@@ -86,7 +88,8 @@ def test_publishes_the_ssm_contract(dev: Template) -> None:
 
 
 def test_publishes_the_origin_verify_mode_from_the_config() -> None:
-    template = _synth(create_config(waf_enabled=True, origin_verify="enforce"))
+    template = _synth(create_config(waf=create_waf(enabled=True, origin_verify="enforce")))
+
     mode = _parameters(template)[
         "/avila-labs/development/cdk-platform-infra/waf/origin-verify-mode"
     ]
@@ -102,3 +105,14 @@ def test_resources_are_tagged(dev: Template) -> None:
             )
         },
     )
+
+
+def test_logical_ids_never_change(parent: Template) -> None:
+    # Renaming a construct ID makes CloudFormation replace the resource
+    assert set(parent.to_json()["Resources"]) == {
+        "Delegation07D2B7234",
+        "OriginVerifyModeParameterF685F66E",
+        "OriginVerifySecretNameParameter916F8A20",
+        "ZoneIdParameterB942C1BB",
+        "ZoneNameParameter26CFBD51",
+    }

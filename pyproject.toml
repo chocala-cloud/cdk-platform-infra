@@ -9,8 +9,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-test = ["pytest>=8.3", "pytest-cov>=6.0"]
-dev = ["ruff>=0.12", "mypy>=1.16", "pre-commit>=4.2"]
+test = ["pytest>=8.3", "pytest-cov>=6.0", "pytest-randomly>=5.0"]
+dev = ["ruff>=0.12", "mypy>=1.16", "pre-commit>=4.2", "mutmut>=3.8", "complexipy>=8.0"]
 
 [tool.uv]
 package = false
@@ -19,8 +19,14 @@ default-groups = ["test", "dev"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--strict-markers"
+addopts = "--strict-markers --strict-config --import-mode=importlib -ra"
 markers = ["infra: assertions on synthesised CDK templates"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.mutmut]
+source_paths = ["infra/"]
+also_copy = ["app.py", "cdk.json", "tests/"]
 
 [tool.coverage.run]
 source = ["infra"]
@@ -35,7 +41,27 @@ line-length = 100
 target-version = "py313"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "C901", "PLR"]
+# Preview only for the rules selected by exact code (PLR1702, nesting depth)
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLR1702"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests write expected outputs literally, so they pin the contract
+"tests/**" = ["PLR2004"]
+# A factory mirrors its dataclass: one keyword-only parameter per field
+"tests/support/factory/*" = ["PLR0913"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-nested-blocks = 3
+
+[tool.complexipy]
+paths = ["infra", "app.py"]
+max-complexity-allowed = 15
 
 [tool.mypy]
 python_version = "3.13"

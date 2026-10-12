@@ -9,40 +9,73 @@ from infra.config.environments import (
 )
 
 TEST_ACCOUNT = "111111111111"
+TEST_REGION = "eu-west-1"
 TEST_ZONE_ID = "Z0TESTZONE00001"
+TEST_ZONE_NAME = "dev.example.com"
+TEST_PARENT_ZONE_NAME = "example.com"
 TEST_NAME_SERVERS = (
     "ns-1.awsdns-01.org",
     "ns-2.awsdns-02.co.uk",
     "ns-3.awsdns-03.com",
     "ns-4.awsdns-04.net",
 )
+TEST_RATE_LIMIT = 1000
+TEST_RATE_WINDOW_SEC = 300
+
+_SLUGS: dict[EnvironmentName, EnvironmentSlug] = {
+    "DEVELOPMENT": "development",
+    "PRODUCTION": "production",
+}
+
+
+def create_delegation(
+    *,
+    zone_name: str = TEST_ZONE_NAME,
+    name_servers: tuple[str, ...] = TEST_NAME_SERVERS,
+) -> Delegation:
+    return Delegation(zone_name=zone_name, name_servers=name_servers)
+
+
+def create_zone(
+    *,
+    zone_id: str = TEST_ZONE_ID,
+    zone_name: str = TEST_ZONE_NAME,
+    delegations: tuple[Delegation, ...] = (),
+) -> ZoneConfig:
+    return ZoneConfig(zone_id=zone_id, zone_name=zone_name, delegations=delegations)
+
+
+def create_waf(
+    *,
+    enabled: bool = False,
+    origin_verify: OriginVerifyMode = "off",
+    rate_limit: int = TEST_RATE_LIMIT,
+    rate_window_sec: int = TEST_RATE_WINDOW_SEC,
+    blocked_ipv4: tuple[str, ...] = (),
+    blocked_ipv6: tuple[str, ...] = (),
+) -> WafConfig:
+    return WafConfig(
+        enabled=enabled,
+        origin_verify=origin_verify,
+        rate_limit=rate_limit,
+        rate_window_sec=rate_window_sec,
+        blocked_ipv4=blocked_ipv4,
+        blocked_ipv6=blocked_ipv6,
+    )
 
 
 def create_config(
     *,
     env: EnvironmentName = "DEVELOPMENT",
-    env_slug: EnvironmentSlug = "development",
-    zone_name: str = "dev.example.com",
-    delegations: tuple[Delegation, ...] = (),
-    waf_enabled: bool = False,
-    origin_verify: OriginVerifyMode = "off",
-    rate_limit: int = 1000,
-    rate_window_sec: int = 300,
-    blocked_ipv4: tuple[str, ...] = (),
-    blocked_ipv6: tuple[str, ...] = (),
+    env_slug: EnvironmentSlug | None = None,
+    zone: ZoneConfig | None = None,
+    waf: WafConfig | None = None,
 ) -> EnvironmentConfig:
     return EnvironmentConfig(
         env=env,
-        env_slug=env_slug,
+        env_slug=env_slug or _SLUGS[env],
         account=TEST_ACCOUNT,
-        region="eu-west-1",
-        zone=ZoneConfig(zone_id=TEST_ZONE_ID, zone_name=zone_name, delegations=delegations),
-        waf=WafConfig(
-            enabled=waf_enabled,
-            origin_verify=origin_verify,
-            rate_limit=rate_limit,
-            rate_window_sec=rate_window_sec,
-            blocked_ipv4=blocked_ipv4,
-            blocked_ipv6=blocked_ipv6,
-        ),
+        region=TEST_REGION,
+        zone=zone or create_zone(),
+        waf=waf or create_waf(),
     )

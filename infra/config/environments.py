@@ -10,6 +10,8 @@ OriginVerifyMode = Literal["off", "insert", "enforce"]
 _EXPRESSION_ZONE_ID = re.compile(r"Z[A-Z0-9]+")
 _EXPRESSION_DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")
 
+ROUTE53_NAME_SERVER_COUNT = 4
+
 # Cloudfront certificates and web ACLs from us-east-1
 GLOBAL_REGION = "us-east-1"
 
@@ -48,8 +50,11 @@ class Delegation:
 
     def __post_init__(self) -> None:
         _require_domain(self.zone_name)
-        if len(self.name_servers) != 4:
-            raise ValueError(f"{self.zone_name}: a Route 53 zone has exactly 4 name servers")
+        if len(self.name_servers) != ROUTE53_NAME_SERVER_COUNT:
+            raise ValueError(
+                f"{self.zone_name}: a Route 53 zone has exactly "
+                f"{ROUTE53_NAME_SERVER_COUNT} name servers"
+            )
         for name_server in self.name_servers:
             _require_domain(name_server.removesuffix("."))
 

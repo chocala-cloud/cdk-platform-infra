@@ -8,7 +8,7 @@ from aws_cdk.assertions import Match, Template
 from infra.config.environments import GLOBAL_REGION, EnvironmentConfig
 from infra.stacks.platform_global_stack import PlatformGlobalStack
 from tests.support.cdk_app import create_app
-from tests.support.factory.config import TEST_ACCOUNT, TEST_ZONE_ID, create_config
+from tests.support.factory.config import TEST_ACCOUNT, TEST_ZONE_ID, create_config, create_waf
 
 pytestmark = pytest.mark.infra
 
@@ -43,7 +43,7 @@ def _ip_set_ids(template: Template) -> dict[str, str]:
     }
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def stack() -> PlatformGlobalStack:
     return PlatformGlobalStack(
         create_app(),
@@ -53,29 +53,33 @@ def stack() -> PlatformGlobalStack:
     )
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def template(stack: PlatformGlobalStack) -> Template:
     return Template.from_stack(stack)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def waf_template() -> Template:
     return _synth(
         create_config(
-            waf_enabled=True,
-            origin_verify="insert",
-            rate_limit=1000,
-            rate_window_sec=300,
-            blocked_ipv4=("203.0.113.0/24",),
-            blocked_ipv6=("2001:db8::/32",),
+            waf=create_waf(
+                enabled=True,
+                origin_verify="insert",
+                rate_limit=1000,
+                rate_window_sec=300,
+                blocked_ipv4=("203.0.113.0/24",),
+                blocked_ipv6=("2001:db8::/32",),
+            )
         )
     )
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def plain_waf_template() -> Template:
     return _synth(
-        create_config(waf_enabled=True, origin_verify="off", rate_limit=500, rate_window_sec=600)
+        create_config(
+            waf=create_waf(enabled=True, origin_verify="off", rate_limit=500, rate_window_sec=600)
+        )
     )
 
 
@@ -161,6 +165,9 @@ def test_origin_secret_is_generated_replicated_and_retained(template: Template) 
             "Properties": Match.object_like(
                 {
                     "Name": "avila-labs/development/cdk-platform-infra/waf/origin-verify",
+                    "Description": (
+                        "Value of the x-amzn-waf-origin-verify header added by the Amplify web ACL"
+                    ),
                     "GenerateSecretString": {"PasswordLength": 64, "ExcludePunctuation": True},
                     "ReplicaRegions": [{"Region": "eu-west-1"}],
                 }
@@ -276,17 +283,21 @@ def test_origin_verify_off_adds_neither_header_nor_spoof_rule(
     assert priorities["BlockedIps"] == 1
 
 
-def test_ip_sets_hold_the_configured_addresses(waf_template: Template) -> None:
-    addresses = {
+def test_ip_sets_are_cloudfront_scoped_and_hold_the_configured_addresses(
+    waf_template: Template,
+) -> None:
+    ip_sets = {
         res["Properties"]["Name"]: (
+            res["Properties"]["Scope"],
             res["Properties"]["IPAddressVersion"],
             res["Properties"]["Addresses"],
         )
         for res in waf_template.find_resources("AWS::WAFv2::IPSet").values()
     }
-    assert addresses == {
-        "amplify-development-blocked-ipv4": ("IPV4", ["203.0.113.0/24"]),
-        "amplify-development-blocked-ipv6": ("IPV6", ["2001:db8::/32"]),
+
+    assert ip_sets == {
+        "amplify-development-blocked-ipv4": ("CLOUDFRONT", "IPV4", ["203.0.113.0/24"]),
+        "amplify-development-blocked-ipv6": ("CLOUDFRONT", "IPV6", ["2001:db8::/32"]),
     }
 
 
@@ -353,3 +364,16 @@ def test_empty_ip_sets_are_still_created_with_an_explicit_empty_list(
     for ip_set in ip_sets.values():
         # Addresses is required by CloudFormation even when empty
         assert ip_set["Properties"]["Addresses"] == []
+
+
+def test_logical_ids_never_change(waf_template: Template) -> None:
+    # Renaming a construct ID makes CloudFormation replace the resource
+    assert set(waf_template.to_json()["Resources"]) == {
+        "AmplifyWebAcl",
+        "AmplifyWebAclArnParameter64CC8735",
+        "BlockedIpv4",
+        "BlockedIpv6",
+        "OriginVerifySecret1DED2FB3",
+        "WildcardCertificate25A2E830",
+        "WildcardCertificateArnParameter1860DA4D",
+    }

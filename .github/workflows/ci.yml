@@ -28,5 +28,6 @@ jobs:
       - run: uv sync --all-groups --locked
       - run: uv run pre-commit run --all-files --show-diff-on-failure
       - run: uv run mypy infra tests app.py
+      - run: uv run complexipy
       - run: uv run pytest --cov
       - run: npx --yes aws-cdk@2 synth --quiet
