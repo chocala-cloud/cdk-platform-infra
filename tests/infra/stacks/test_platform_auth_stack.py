@@ -1,0 +1,267 @@
+from typing import Any
+
+import pytest
+from aws_cdk import Environment
+from aws_cdk.assertions import Match, Template
+
+from infra.config.environment import EnvironmentConfig
+from infra.stacks.platform_auth_stack import PlatformAuthStack
+from tests.support.cdk_app import create_app
+from tests.support.factory.config import (
+    TEST_ACCOUNT,
+    TEST_ZONE_ID,
+    create_cognito,
+    create_config,
+)
+
+pytestmark = pytest.mark.infra
+
+USER_POOL = "UserPool6BA7E5F2"
+EMAIL_IDENTITY = "EmailIdentity7187767D"
+
+
+def _synth(config: EnvironmentConfig) -> Template:
+    stack = PlatformAuthStack(
+        create_app(),
+        f"PlatformAuth-{config.env_slug}",
+        environment_config=config,
+        env=Environment(account=TEST_ACCOUNT, region=config.region),
+    )
+    return Template.from_stack(stack)
+
+
+def _parameters(template: Template) -> dict[str, Any]:
+    return {
+        res["Properties"]["Name"]: res["Properties"]["Value"]
+        for res in template.find_resources("AWS::SSM::Parameter").values()
+    }
+
+
+@pytest.fixture
+def dev() -> Template:
+    return _synth(create_config())
+
+
+@pytest.fixture
+def ses() -> Template:
+    return _synth(
+        create_config(cognito=create_cognito(ses_email_enabled=True, email_otp_enabled=True))
+    )
+
+
+def test_stack_owns_its_resources(dev: Template) -> None:
+    dev.resource_count_is("AWS::Cognito::UserPool", 1)
+    dev.resource_count_is("AWS::Cognito::UserPoolDomain", 1)
+    dev.resource_count_is("AWS::SES::EmailIdentity", 1)
+    dev.resource_count_is("AWS::Route53::RecordSet", 3)
+    dev.resource_count_is("AWS::SSM::Parameter", 4)
+
+
+def test_zone_is_imported_not_created(dev: Template) -> None:
+    dev.resource_count_is("AWS::Route53::HostedZone", 0)
+
+
+def test_user_pool_is_retained_and_protected_from_deletion(dev: Template) -> None:
+    dev.has_resource(
+        "AWS::Cognito::UserPool",
+        {
+            "DeletionPolicy": "Retain",
+            "UpdateReplacePolicy": "Retain",
+            "Properties": Match.object_like({"DeletionProtection": "ACTIVE"}),
+        },
+    )
+
+
+def test_user_pool_is_named_after_the_environment_on_the_essentials_plan(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {"UserPoolName": "chocala-development", "UserPoolTier": "ESSENTIALS"},
+    )
+
+
+def test_user_pool_signs_in_with_username_email_or_phone_ignoring_case(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "AliasAttributes": ["email", "phone_number"],
+            "UsernameAttributes": Match.absent(),
+            "UsernameConfiguration": {"CaseSensitive": False},
+        },
+    )
+
+
+def test_user_pool_lets_users_sign_up(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {"AdminCreateUserConfig": {"AllowAdminCreateUserOnly": False}},
+    )
+
+
+def test_user_pool_requires_a_verified_email(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "Schema": [{"Name": "email", "Required": True, "Mutable": True}],
+            "AutoVerifiedAttributes": ["email"],
+            "UserAttributeUpdateSettings": {"AttributesRequireVerificationBeforeUpdate": ["email"]},
+        },
+    )
+
+
+def test_user_pool_confirms_sign_up_with_a_link(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "VerificationMessageTemplate": Match.object_like(
+                {
+                    "DefaultEmailOption": "CONFIRM_WITH_LINK",
+                    "EmailSubjectByLink": "Confirm your Chocala account",
+                    "EmailMessageByLink": (
+                        "Confirm your email to activate your Chocala account: "
+                        "{##Confirm my email##}"
+                    ),
+                }
+            )
+        },
+    )
+
+
+def test_user_pool_password_policy(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "Policies": Match.object_like(
+                {
+                    "PasswordPolicy": {
+                        "MinimumLength": 12,
+                        "RequireLowercase": True,
+                        "RequireUppercase": True,
+                        "RequireNumbers": True,
+                        "RequireSymbols": False,
+                    }
+                }
+            )
+        },
+    )
+
+
+def test_user_pool_offers_optional_totp_mfa_and_email_recovery(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "MfaConfiguration": "OPTIONAL",
+            "EnabledMfas": ["SOFTWARE_TOKEN_MFA"],
+            "AccountRecoverySetting": {
+                "RecoveryMechanisms": [{"Name": "verified_email", "Priority": 1}]
+            },
+        },
+    )
+
+
+def test_user_pool_has_no_sms_role(dev: Template) -> None:
+    pools = dev.find_resources("AWS::Cognito::UserPool")
+    assert pools, "no user pool in the template"
+
+    dev.resource_count_is("AWS::IAM::Role", 0)
+    assert all("SmsConfiguration" not in pool["Properties"] for pool in pools.values())
+
+
+def test_user_pool_sends_email_with_cognito_and_signs_in_with_password(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "EmailConfiguration": {"EmailSendingAccount": "COGNITO_DEFAULT"},
+            "Policies": Match.object_like(
+                {"SignInPolicy": {"AllowedFirstAuthFactors": ["PASSWORD"]}}
+            ),
+        },
+    )
+
+
+def test_ses_email_sends_from_the_zone_and_allows_email_otp(ses: Template) -> None:
+    ses.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "EmailConfiguration": {
+                "EmailSendingAccount": "DEVELOPER",
+                "From": "Chocala <no-reply@dev.example.com>",
+                "SourceArn": "arn:aws:ses:eu-west-1:111111111111:identity/dev.example.com",
+            },
+            "Policies": Match.object_like(
+                {"SignInPolicy": {"AllowedFirstAuthFactors": ["PASSWORD", "EMAIL_OTP"]}}
+            ),
+        },
+    )
+
+
+def test_email_identity_is_the_zone(dev: Template) -> None:
+    dev.has_resource_properties("AWS::SES::EmailIdentity", {"EmailIdentity": "dev.example.com"})
+
+
+def test_email_identity_writes_its_dkim_records_in_the_zone(dev: Template) -> None:
+    records = dev.find_resources("AWS::Route53::RecordSet")
+    assert records, "no DKIM record in the template"
+
+    for index, record in enumerate(records.values(), start=1):
+        assert record["Properties"] == {
+            "HostedZoneId": TEST_ZONE_ID,
+            "Name": {"Fn::GetAtt": [EMAIL_IDENTITY, f"DkimDNSTokenName{index}"]},
+            "ResourceRecords": [{"Fn::GetAtt": [EMAIL_IDENTITY, f"DkimDNSTokenValue{index}"]}],
+            "TTL": "1800",
+            "Type": "CNAME",
+        }
+
+
+def test_prefix_domain_uses_managed_login(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPoolDomain",
+        {
+            "Domain": "example-development",
+            "ManagedLoginVersion": 2,
+            "UserPoolId": {"Ref": USER_POOL},
+        },
+    )
+
+
+def test_publishes_the_cognito_contract(dev: Template) -> None:
+    assert _parameters(dev) == {
+        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-id": {"Ref": USER_POOL},
+        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-arn": {
+            "Fn::GetAtt": [USER_POOL, "Arn"]
+        },
+        "/avila-labs/development/cdk-platform-infra/cognito/issuer-url": {
+            "Fn::Join": ["", ["https://cognito-idp.eu-west-1.amazonaws.com/", {"Ref": USER_POOL}]]
+        },
+        "/avila-labs/development/cdk-platform-infra/cognito/domain": (
+            "example-development.auth.eu-west-1.amazoncognito.com"
+        ),
+    }
+
+
+def test_resources_are_tagged(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::Cognito::UserPool",
+        {
+            "UserPoolTags": {
+                "Environment": "DEVELOPMENT",
+                "ManagedBy": "cdk",
+                "Project": "cdk-platform-infra",
+            }
+        },
+    )
+
+
+def test_logical_ids_never_change(dev: Template) -> None:
+    # Renaming a construct ID makes CloudFormation replace the resource
+    assert set(dev.to_json()["Resources"]) == {
+        "CognitoDomainParameterAB13218C",
+        EMAIL_IDENTITY,
+        "EmailIdentityDkimDnsToken1BA32ACB3",
+        "EmailIdentityDkimDnsToken2BBEBB8EC",
+        "EmailIdentityDkimDnsToken3BB5E8A49",
+        "IssuerUrlParameter63AEE8A4",
+        "PrefixDomain15043229",
+        USER_POOL,
+        "UserPoolArnParameter78D8D44D",
+        "UserPoolIdParameter574506B4",
+    }

@@ -5,7 +5,7 @@ from aws_cdk import aws_route53 as route53
 from aws_cdk import aws_ssm as ssm
 from constructs import Construct
 
-from infra.config.environments import EnvironmentConfig
+from infra.config.environment import EnvironmentConfig
 
 
 class PlatformStack(Stack):

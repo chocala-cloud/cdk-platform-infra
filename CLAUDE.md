@@ -21,9 +21,17 @@ prod), one synth builds both.
 ```
 app.py                       # builds every stack for every environment; `cdk synth` runs it
 infra/
-├── config/environments.py   # accounts, regions, zones: the only place for those literals
+├── config/
+│   ├── environments.py      # the real values (accounts, regions, zones): the only place for those literals
+│   ├── environment.py       # EnvironmentConfig, EnvironmentName, EnvironmentSlug
+│   ├── zone.py              # ZoneConfig
+│   ├── delegation.py        # Delegation
+│   ├── waf.py               # WafConfig, OriginVerifyMode
+│   ├── cognito.py           # CognitoConfig
+│   └── domain.py            # validate_domain, shared by zone and delegation
 └── stacks/
     ├── platform_stack.py         # Platform-<env>, the environment's region
+    ├── platform_auth_stack.py    # PlatformAuth-<env>, the environment's region (Cognito, SES)
     └── platform_global_stack.py  # PlatformGlobal-<env>, us-east-1 (CloudFront scope)
 tests/
 ├── infra/                   # assertions on synthesised templates, mirrors infra/

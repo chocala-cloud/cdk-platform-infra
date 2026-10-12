@@ -8,7 +8,7 @@ from aws_cdk import aws_ssm as ssm
 from aws_cdk.aws_wafv2 import CfnIPSet, CfnWebACL
 from constructs import Construct
 
-from infra.config.environments import EnvironmentConfig
+from infra.config.environment import EnvironmentConfig
 
 
 class PlatformGlobalStack(Stack):

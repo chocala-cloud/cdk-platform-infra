@@ -4,7 +4,7 @@ import pytest
 from aws_cdk import Environment
 from aws_cdk.assertions import Match, Template
 
-from infra.config.environments import EnvironmentConfig
+from infra.config.environment import EnvironmentConfig
 from infra.stacks.platform_stack import PlatformStack
 from tests.support.cdk_app import create_app
 from tests.support.factory.config import (
