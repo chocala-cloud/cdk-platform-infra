@@ -1,12 +1,8 @@
-from infra.config.environments import (
-    Delegation,
-    EnvironmentConfig,
-    EnvironmentName,
-    EnvironmentSlug,
-    OriginVerifyMode,
-    WafConfig,
-    ZoneConfig,
-)
+from infra.config.cognito import CognitoConfig
+from infra.config.delegation import Delegation
+from infra.config.environment import EnvironmentConfig, EnvironmentName, EnvironmentSlug
+from infra.config.waf import OriginVerifyMode, WafConfig
+from infra.config.zone import ZoneConfig
 
 TEST_ACCOUNT = "111111111111"
 TEST_REGION = "eu-west-1"
@@ -19,6 +15,7 @@ TEST_NAME_SERVERS = (
     "ns-3.awsdns-03.com",
     "ns-4.awsdns-04.net",
 )
+TEST_PREFIX_DOMAIN = "example-development"
 TEST_RATE_LIMIT = 1000
 TEST_RATE_WINDOW_SEC = 300
 
@@ -45,6 +42,21 @@ def create_zone(
     return ZoneConfig(zone_id=zone_id, zone_name=zone_name, delegations=delegations)
 
 
+def create_cognito(
+    *,
+    prefix_domain: str = TEST_PREFIX_DOMAIN,
+    ses_email_enabled: bool = False,
+    email_otp_enabled: bool = False,
+    custom_domain_enabled: bool = False,
+) -> CognitoConfig:
+    return CognitoConfig(
+        prefix_domain=prefix_domain,
+        ses_email_enabled=ses_email_enabled,
+        email_otp_enabled=email_otp_enabled,
+        custom_domain_enabled=custom_domain_enabled,
+    )
+
+
 def create_waf(
     *,
     enabled: bool = False,
@@ -69,6 +81,7 @@ def create_config(
     env: EnvironmentName = "DEVELOPMENT",
     env_slug: EnvironmentSlug | None = None,
     zone: ZoneConfig | None = None,
+    cognito: CognitoConfig | None = None,
     waf: WafConfig | None = None,
 ) -> EnvironmentConfig:
     return EnvironmentConfig(
@@ -77,5 +90,6 @@ def create_config(
         account=TEST_ACCOUNT,
         region=TEST_REGION,
         zone=zone or create_zone(),
+        cognito=cognito or create_cognito(),
         waf=waf or create_waf(),
     )

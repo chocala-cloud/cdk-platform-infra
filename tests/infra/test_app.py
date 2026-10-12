@@ -16,6 +16,8 @@ def test_app_creates_both_stacks_for_every_environment() -> None:
     ) == [
         ("Platform-development", "068889454979", "eu-west-1", False),
         ("Platform-production", "792289066708", "eu-west-1", True),
+        ("PlatformAuth-development", "068889454979", "eu-west-1", False),
+        ("PlatformAuth-production", "792289066708", "eu-west-1", True),
         ("PlatformGlobal-development", "068889454979", "us-east-1", False),
         ("PlatformGlobal-production", "792289066708", "us-east-1", True),
     ]

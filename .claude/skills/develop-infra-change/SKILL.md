@@ -34,8 +34,8 @@ are not part of this procedure: they follow the owner's approval (§7, `workflow
 ## 2. Stack
 
 - Pick the stack: CloudFront-scope resources (certificates for CloudFront or Cognito domains,
-  `CLOUDFRONT` web ACLs) go in `PlatformGlobalStack`; everything else in `PlatformStack`
-  (`cdk-resources.md`).
+  `CLOUDFRONT` web ACLs) go in `PlatformGlobalStack`; Cognito (the user pool and what it needs, like
+  its SES identity) in `PlatformAuthStack`; everything else in `PlatformStack` (`cdk-resources.md`).
 - Declare the resource linearly, top to bottom, in the stack's `__init__` (`cdk-stack-style.md`). No
   helper or custom construct before the third occurrence.
 - Construct ID: a PascalCase noun naming the resource. On an existing resource, **never change it**.

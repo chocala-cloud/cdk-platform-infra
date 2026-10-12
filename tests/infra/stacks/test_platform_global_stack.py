@@ -5,7 +5,8 @@ import pytest
 from aws_cdk import Environment
 from aws_cdk.assertions import Match, Template
 
-from infra.config.environments import GLOBAL_REGION, EnvironmentConfig
+from infra.config.environment import EnvironmentConfig
+from infra.config.environments import GLOBAL_REGION
 from infra.stacks.platform_global_stack import PlatformGlobalStack
 from tests.support.cdk_app import create_app
 from tests.support.factory.config import TEST_ACCOUNT, TEST_ZONE_ID, create_config, create_waf
