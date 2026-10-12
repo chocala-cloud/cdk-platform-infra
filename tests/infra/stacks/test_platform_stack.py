@@ -21,7 +21,7 @@ def _synth(config: EnvironmentConfig) -> Template:
     stack = PlatformStack(
         create_app(),
         f"Platform-{config.env_slug}",
-        environmentConfig=config,
+        environment_config=config,
         env=Environment(account=TEST_ACCOUNT, region=config.region),
     )
     return Template.from_stack(stack)
@@ -74,11 +74,23 @@ def test_parent_zone_delegates_the_child_zone(parent: Template) -> None:
     )
 
 
-def test_publishes_the_zone(dev: Template) -> None:
+def test_publishes_the_ssm_contract(dev: Template) -> None:
     assert _parameters(dev) == {
         "/avila-labs/development/cdk-platform-infra/dns/zone-id": TEST_ZONE_ID,
         "/avila-labs/development/cdk-platform-infra/dns/zone-name": "dev.example.com",
+        "/avila-labs/development/cdk-platform-infra/waf/origin-verify-secret-name": (
+            "avila-labs/development/cdk-platform-infra/waf/origin-verify"
+        ),
+        "/avila-labs/development/cdk-platform-infra/waf/origin-verify-mode": "off",
     }
+
+
+def test_publishes_the_origin_verify_mode_from_the_config() -> None:
+    template = _synth(create_config(waf_enabled=True, origin_verify="enforce"))
+    mode = _parameters(template)[
+        "/avila-labs/development/cdk-platform-infra/waf/origin-verify-mode"
+    ]
+    assert mode == "enforce"
 
 
 def test_resources_are_tagged(dev: Template) -> None:

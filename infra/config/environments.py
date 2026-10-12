@@ -1,15 +1,21 @@
+import ipaddress
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, get_args
 
 EnvironmentName = Literal["DEVELOPMENT", "PRODUCTION"]
 EnvironmentSlug = Literal["development", "production"]
+OriginVerifyMode = Literal["off", "insert", "enforce"]
+
+_EXPRESSION_ZONE_ID = re.compile(r"Z[A-Z0-9]+")
+_EXPRESSION_DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")
 
 # Cloudfront certificates and web ACLs from us-east-1
 GLOBAL_REGION = "us-east-1"
 
-_EXPRESSION_ZONE_ID = re.compile(r"Z[A-Z0-9]+")
-_EXPRESSION_DOMAIN = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")
+# WAF Configuration
+WAF_MIN_RATE_LIMIT = 10
+WAF_RATE_WINDOWS = (60, 120, 300, 600)
 
 REGION = "eu-west-1"
 DEV_ZONE_ID = "Z011999227V5UTW3U46BC"
@@ -25,6 +31,14 @@ DEV_NAME_SERVERS = (
 def _require_domain(value: str) -> None:
     if not _EXPRESSION_DOMAIN.fullmatch(value):
         raise ValueError(f"invalid domain name {value!r}: lowercase, without trailing dot")
+
+
+def _require_cidrs(cidrs: tuple[str, ...], version: int) -> None:
+    for cidr in cidrs:
+        if "/" not in cidr:
+            raise ValueError(f"{cidr!r}: WAF needs CIDR notation, e.g. 203.0.113.7/32")
+        if ipaddress.ip_network(cidr, strict=True).version != version:
+            raise ValueError(f"{cidr!r} is not IPv{version}")
 
 
 @dataclass(frozen=True)
@@ -56,12 +70,39 @@ class ZoneConfig:
 
 
 @dataclass(frozen=True)
+class WafConfig:
+    enabled: bool
+    origin_verify: OriginVerifyMode
+    rate_limit: int
+    rate_window_sec: int
+    blocked_ipv4: tuple[str, ...] = ()
+    blocked_ipv6: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.origin_verify not in get_args(OriginVerifyMode):
+            raise ValueError(f"invalid origin_verify mode {self.origin_verify!r}")
+
+        if self.origin_verify != "off" and not self.enabled:
+            raise ValueError("origin_verify needs the web ACL: set enabled=True")
+
+        if self.rate_limit < WAF_MIN_RATE_LIMIT:
+            raise ValueError(f"WAF rate limit must be at least {WAF_MIN_RATE_LIMIT}")
+
+        if self.rate_window_sec not in WAF_RATE_WINDOWS:
+            raise ValueError(f"WAF rate window must be one of {WAF_RATE_WINDOWS} seconds")
+
+        _require_cidrs(self.blocked_ipv4, 4)
+        _require_cidrs(self.blocked_ipv6, 6)
+
+
+@dataclass(frozen=True)
 class EnvironmentConfig:
     env: EnvironmentName
     env_slug: EnvironmentSlug
     account: str
     region: str
     zone: ZoneConfig
+    waf: WafConfig
 
     def __post_init__(self) -> None:
         # The slug builds SSM paths, secret names and stack names: always the lowercase name
@@ -80,6 +121,7 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
         account="068889454979",
         region=REGION,
         zone=ZoneConfig(zone_id=DEV_ZONE_ID, zone_name="dev.chocala.cloud"),
+        waf=WafConfig(enabled=False, origin_verify="off", rate_limit=300, rate_window_sec=60),
     ),
     "PRODUCTION": EnvironmentConfig(
         env="PRODUCTION",
@@ -91,5 +133,6 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             zone_name="chocala.cloud",
             delegations=(Delegation(zone_name="dev.chocala.cloud", name_servers=DEV_NAME_SERVERS),),
         ),
+        waf=WafConfig(enabled=False, origin_verify="off", rate_limit=600, rate_window_sec=60),
     ),
 }

@@ -14,7 +14,7 @@ class PlatformStack(Stack):
         scope: Construct,
         construct_id: str,
         *,
-        environmentConfig: EnvironmentConfig,
+        environment_config: EnvironmentConfig,
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -23,12 +23,12 @@ class PlatformStack(Stack):
         zone = route53.HostedZone.from_hosted_zone_attributes(
             self,
             "Zone",
-            hosted_zone_id=environmentConfig.zone.zone_id,
-            zone_name=environmentConfig.zone.zone_name,
+            hosted_zone_id=environment_config.zone.zone_id,
+            zone_name=environment_config.zone.zone_name,
         )
 
         # Only prod delegates a subdomain: dev.chocala.cloud lives in the dev account
-        for index, delegation in enumerate(environmentConfig.zone.delegations):
+        for index, delegation in enumerate(environment_config.zone.delegations):
             route53.NsRecord(
                 self,
                 f"Delegation-{index}",
@@ -41,16 +41,32 @@ class PlatformStack(Stack):
         ssm.StringParameter(
             self,
             "ZoneIdParameter",
-            parameter_name=f"/avila-labs/{environmentConfig.env_slug}/cdk-platform-infra/dns/zone-id",
-            string_value=environmentConfig.zone.zone_id,
+            parameter_name=f"/avila-labs/{environment_config.env_slug}/cdk-platform-infra/dns/zone-id",
+            string_value=environment_config.zone.zone_id,
         )
         ssm.StringParameter(
             self,
             "ZoneNameParameter",
-            parameter_name=f"/avila-labs/{environmentConfig.env_slug}/cdk-platform-infra/dns/zone-name",
-            string_value=environmentConfig.zone.zone_name,
+            parameter_name=f"/avila-labs/{environment_config.env_slug}/cdk-platform-infra/dns/zone-name",
+            string_value=environment_config.zone.zone_name,
+        )
+
+        # bff-web reads the origin-verify secret by name from its eu-west-1 replica
+        ssm.StringParameter(
+            self,
+            "OriginVerifySecretNameParameter",
+            parameter_name=f"/avila-labs/{environment_config.env_slug}/cdk-platform-infra/waf/origin-verify-secret-name",
+            string_value=f"avila-labs/{environment_config.env_slug}/cdk-platform-infra/waf/origin-verify",
+        )
+
+        # bff-web authorizers require the header only when this says "enforce"
+        ssm.StringParameter(
+            self,
+            "OriginVerifyModeParameter",
+            parameter_name=f"/avila-labs/{environment_config.env_slug}/cdk-platform-infra/waf/origin-verify-mode",
+            string_value=environment_config.waf.origin_verify,
         )
 
         Tags.of(self).add("Project", "cdk-platform-infra")
-        Tags.of(self).add("Environment", environmentConfig.env)
+        Tags.of(self).add("Environment", environment_config.env)
         Tags.of(self).add("ManagedBy", "cdk")

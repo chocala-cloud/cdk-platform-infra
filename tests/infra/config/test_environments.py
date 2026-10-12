@@ -2,7 +2,13 @@ import dataclasses
 
 import pytest
 
-from infra.config.environments import Delegation, ZoneConfig, environments
+from infra.config.environments import (
+    Delegation,
+    OriginVerifyMode,
+    WafConfig,
+    ZoneConfig,
+    environments,
+)
 from tests.support.factory.config import TEST_NAME_SERVERS, TEST_ZONE_ID, create_config
 
 pytestmark = pytest.mark.infra
@@ -113,3 +119,80 @@ def test_prod_delegates_exactly_the_dev_zone() -> None:
 
 def test_dev_delegates_nothing() -> None:
     assert environments["DEVELOPMENT"].zone.delegations == ()
+
+
+# --- WafConfig ---
+
+
+def test_waf_rejects_rate_limit_below_aws_minimum() -> None:
+    with pytest.raises(ValueError, match="rate limit"):
+        WafConfig(enabled=True, origin_verify="off", rate_limit=9, rate_window_sec=300)
+
+
+def test_waf_rejects_an_unsupported_rate_window() -> None:
+    with pytest.raises(ValueError, match="rate window must be one of"):
+        WafConfig(enabled=True, origin_verify="off", rate_limit=1000, rate_window_sec=90)
+
+
+@pytest.mark.parametrize(
+    ("ipv4", "ipv6", "message"),
+    [
+        (("203.0.113.7",), (), "CIDR notation"),
+        (("203.0.113.7/24",), (), "host bits"),
+        (("2001:db8::/32",), (), "not IPv4"),
+        ((), ("203.0.113.0/24",), "not IPv6"),
+        (("not-an-ip/32",), (), "does not appear"),
+    ],
+)
+def test_waf_rejects_invalid_cidrs(
+    ipv4: tuple[str, ...], ipv6: tuple[str, ...], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        WafConfig(
+            enabled=True,
+            origin_verify="off",
+            rate_limit=300,
+            rate_window_sec=60,
+            blocked_ipv4=ipv4,
+            blocked_ipv6=ipv6,
+        )
+
+
+def test_waf_accepts_valid_cidrs() -> None:
+    waf = WafConfig(
+        enabled=True,
+        origin_verify="insert",
+        rate_limit=300,
+        rate_window_sec=60,
+        blocked_ipv4=("203.0.113.0/24", "198.51.100.7/32"),
+        blocked_ipv6=("2001:db8::/32",),
+    )
+    assert waf.blocked_ipv4 == ("203.0.113.0/24", "198.51.100.7/32")
+
+
+@pytest.mark.parametrize("mode", ["insert", "enforce"])
+def test_origin_verify_needs_the_web_acl(mode: OriginVerifyMode) -> None:
+    with pytest.raises(ValueError, match="needs the web ACL"):
+        WafConfig(enabled=False, origin_verify=mode, rate_limit=300, rate_window_sec=60)
+
+
+def test_waf_rejects_an_unknown_origin_verify_mode() -> None:
+    with pytest.raises(ValueError, match="origin_verify mode"):
+        WafConfig(
+            enabled=True,
+            origin_verify="on",  # type: ignore[arg-type]  # asserting the runtime check
+            rate_limit=300,
+            rate_window_sec=60,
+        )
+
+
+def test_waf_starts_disabled_everywhere() -> None:
+    for config in environments.values():
+        assert (config.waf.enabled, config.waf.origin_verify) == (False, "off")
+
+
+def test_waf_rate_limits() -> None:
+    development = environments["DEVELOPMENT"].waf
+    production = environments["PRODUCTION"].waf
+    assert (development.rate_limit, development.rate_window_sec) == (300, 60)
+    assert (production.rate_limit, production.rate_window_sec) == (600, 60)

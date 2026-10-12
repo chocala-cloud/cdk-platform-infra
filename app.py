@@ -11,7 +11,7 @@ def build_app() -> App:
         PlatformGlobalStack(
             app,
             f"PlatformGlobal-{config.env_slug}",
-            environmentConfig=config,
+            environment_config=config,
             env=Environment(account=config.account, region=GLOBAL_REGION),
             termination_protection=config.termination_protection,
             description=f"Platform global ({config.env}): wildcard certificate",
@@ -19,7 +19,7 @@ def build_app() -> App:
         PlatformStack(
             app,
             f"Platform-{config.env_slug}",
-            environmentConfig=config,
+            environment_config=config,
             env=Environment(account=config.account, region=config.region),
             termination_protection=config.termination_protection,
             description=f"Platform ({config.env}): DNS delegation and SSM contract",

@@ -28,7 +28,8 @@ Rationale: `docs/superpowers/specs/2026-09-24-platform-infra-foundation-design.m
 
 ## Code style
 
-- Linear stacks: declare each resource explicitly, top to bottom, in the stack that owns it. No helper modules for one-liners, no loops over tuples of (id, name, value), no builder function per item.
+- Stacks read top to bottom: `__init__` shows the steps in order. A long feature may move to one private method that builds that whole feature (e.g. `_add_amplify_web_acl()` creates the IP sets, the web ACL and its SSM parameter), called from `__init__` in its place.
+- Inside the stack or that method, declare each resource explicitly, top to bottom. No helper modules for one-liners, no loops over tuples of (id, name, value), no builder function per item (one per WAF rule, one per parameter).
 - A custom construct or helper only when the same shape is used in 2+ places. Say why in one line.
 - Never change a deployed construct ID when refactoring: CloudFormation would replace the resource. A refactor is proven by an unchanged `make diff-prod`.
 
