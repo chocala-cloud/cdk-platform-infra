@@ -9,11 +9,12 @@ from infra.stacks.platform_stack import PlatformStack
 def build_app() -> App:
     app = App()
     for config in environments.values():
-        PlatformGlobalStack(
+        global_stack = PlatformGlobalStack(
             app,
             f"PlatformGlobal-{config.env_slug}",
             environment_config=config,
             env=Environment(account=config.account, region=GLOBAL_REGION),
+            cross_region_references=True,
             termination_protection=config.termination_protection,
             description=f"Platform global ({config.env}): wildcard certificate",
         )
@@ -29,7 +30,9 @@ def build_app() -> App:
             app,
             f"PlatformAuth-{config.env_slug}",
             environment_config=config,
+            certificate=global_stack.certificate,
             env=Environment(account=config.account, region=config.region),
+            cross_region_references=True,
             termination_protection=config.termination_protection,
             description=f"Platform auth ({config.env}): Cognito user pool",
         )

@@ -5,7 +5,9 @@ from aws_cdk import Environment
 from aws_cdk.assertions import Match, Template
 
 from infra.config.environment import EnvironmentConfig
+from infra.config.environments import GLOBAL_REGION
 from infra.stacks.platform_auth_stack import PlatformAuthStack
+from infra.stacks.platform_global_stack import PlatformGlobalStack
 from tests.support.cdk_app import create_app
 from tests.support.factory.config import (
     TEST_ACCOUNT,
@@ -18,14 +20,25 @@ pytestmark = pytest.mark.infra
 
 USER_POOL = "UserPool6BA7E5F2"
 EMAIL_IDENTITY = "EmailIdentity7187767D"
+CUSTOM_DOMAIN = "CustomDomain21DD44B6"
 
 
 def _synth(config: EnvironmentConfig) -> Template:
+    app = create_app()
+    global_stack = PlatformGlobalStack(
+        app,
+        f"PlatformGlobal-{config.env_slug}",
+        environment_config=config,
+        env=Environment(account=TEST_ACCOUNT, region=GLOBAL_REGION),
+        cross_region_references=True,
+    )
     stack = PlatformAuthStack(
-        create_app(),
+        app,
         f"PlatformAuth-{config.env_slug}",
         environment_config=config,
+        certificate=global_stack.certificate,
         env=Environment(account=TEST_ACCOUNT, region=config.region),
+        cross_region_references=True,
     )
     return Template.from_stack(stack)
 
@@ -47,6 +60,11 @@ def ses() -> Template:
     return _synth(
         create_config(cognito=create_cognito(ses_email_enabled=True, email_otp_enabled=True))
     )
+
+
+@pytest.fixture
+def custom() -> Template:
+    return _synth(create_config(cognito=create_cognito(custom_domain_enabled=True)))
 
 
 def test_stack_owns_its_resources(dev: Template) -> None:
@@ -223,6 +241,65 @@ def test_prefix_domain_uses_managed_login(dev: Template) -> None:
     )
 
 
+def test_custom_domain_adds_a_domain_and_its_alias(custom: Template) -> None:
+    custom.resource_count_is("AWS::Cognito::UserPool", 1)
+    custom.resource_count_is("AWS::Cognito::UserPoolDomain", 2)
+    custom.resource_count_is("AWS::SES::EmailIdentity", 1)
+    custom.resource_count_is("AWS::Route53::RecordSet", 4)
+    custom.resource_count_is("AWS::SSM::Parameter", 4)
+
+
+def test_custom_domain_keeps_the_prefix_domain(custom: Template) -> None:
+    custom.has_resource_properties(
+        "AWS::Cognito::UserPoolDomain",
+        {
+            "Domain": "example-development",
+            "ManagedLoginVersion": 2,
+            "UserPoolId": {"Ref": USER_POOL},
+        },
+    )
+
+
+def test_custom_domain_uses_the_wildcard_certificate_from_us_east_1(custom: Template) -> None:
+    domain = custom.find_resources("AWS::Cognito::UserPoolDomain")[CUSTOM_DOMAIN]
+
+    assert domain["Properties"] == {
+        "CustomDomainConfig": {
+            "CertificateArn": {
+                "Fn::GetStackOutput": {
+                    "StackName": "PlatformGlobal-development",
+                    "Region": "us-east-1",
+                    "OutputName": "PublishOutputRefWildcardCertificate25A2E830A7A5D301",
+                }
+            }
+        },
+        "Domain": "auth.dev.example.com",
+        "ManagedLoginVersion": 2,
+        "UserPoolId": {"Ref": USER_POOL},
+    }
+
+
+def test_custom_domain_has_an_alias_record_in_the_zone(custom: Template) -> None:
+    aliases = custom.find_resources("AWS::Route53::RecordSet", {"Properties": {"Type": "A"}})
+    cloudfront_zone_map = "AWSCloudFrontPartitionHostedZoneIdMap"
+
+    assert [alias["Properties"] for alias in aliases.values()] == [
+        {
+            "AliasTarget": {
+                "DNSName": {"Fn::GetAtt": [CUSTOM_DOMAIN, "CloudFrontDistribution"]},
+                "HostedZoneId": {
+                    "Fn::FindInMap": [cloudfront_zone_map, {"Ref": "AWS::Partition"}, "zoneId"]
+                },
+            },
+            "HostedZoneId": TEST_ZONE_ID,
+            "Name": "auth.dev.example.com.",
+            "Type": "A",
+        }
+    ]
+    # CloudFront's fixed hosted zone ID: Cognito custom domains are CloudFront-backed
+    custom.has_mapping(cloudfront_zone_map, {"aws": {"zoneId": "Z2FDTNDATAQYW2"}})
+
+
 def test_publishes_the_cognito_contract(dev: Template) -> None:
     assert _parameters(dev) == {
         "/avila-labs/development/cdk-platform-infra/cognito/user-pool-id": {"Ref": USER_POOL},
@@ -235,6 +312,19 @@ def test_publishes_the_cognito_contract(dev: Template) -> None:
         "/avila-labs/development/cdk-platform-infra/cognito/domain": (
             "example-development.auth.eu-west-1.amazoncognito.com"
         ),
+    }
+
+
+def test_custom_domain_publishes_itself_as_the_cognito_domain(custom: Template) -> None:
+    assert _parameters(custom) == {
+        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-id": {"Ref": USER_POOL},
+        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-arn": {
+            "Fn::GetAtt": [USER_POOL, "Arn"]
+        },
+        "/avila-labs/development/cdk-platform-infra/cognito/issuer-url": {
+            "Fn::Join": ["", ["https://cognito-idp.eu-west-1.amazonaws.com/", {"Ref": USER_POOL}]]
+        },
+        "/avila-labs/development/cdk-platform-infra/cognito/domain": "auth.dev.example.com",
     }
 
 
@@ -255,6 +345,24 @@ def test_logical_ids_never_change(dev: Template) -> None:
     # Renaming a construct ID makes CloudFormation replace the resource
     assert set(dev.to_json()["Resources"]) == {
         "CognitoDomainParameterAB13218C",
+        EMAIL_IDENTITY,
+        "EmailIdentityDkimDnsToken1BA32ACB3",
+        "EmailIdentityDkimDnsToken2BBEBB8EC",
+        "EmailIdentityDkimDnsToken3BB5E8A49",
+        "IssuerUrlParameter63AEE8A4",
+        "PrefixDomain15043229",
+        USER_POOL,
+        "UserPoolArnParameter78D8D44D",
+        "UserPoolIdParameter574506B4",
+    }
+
+
+def test_custom_domain_logical_ids_never_change(custom: Template) -> None:
+    # Renaming a construct ID makes CloudFormation replace the resource
+    assert set(custom.to_json()["Resources"]) == {
+        "CognitoDomainParameterAB13218C",
+        CUSTOM_DOMAIN,
+        "CustomDomainAlias28E1FE2E",
         EMAIL_IDENTITY,
         "EmailIdentityDkimDnsToken1BA32ACB3",
         "EmailIdentityDkimDnsToken2BBEBB8EC",

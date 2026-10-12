@@ -1,8 +1,10 @@
 from typing import Any
 
 from aws_cdk import RemovalPolicy, Stack, Tags
+from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_route53 as route53
+from aws_cdk import aws_route53_targets as targets
 from aws_cdk import aws_ses as ses
 from aws_cdk import aws_ssm as ssm
 from constructs import Construct
@@ -17,6 +19,7 @@ class PlatformAuthStack(Stack):
         construct_id: str,
         *,
         environment_config: EnvironmentConfig,
+        certificate: acm.ICertificate,
         **kwargs: Any,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -96,6 +99,30 @@ class PlatformAuthStack(Stack):
             managed_login_version=cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
         )
 
+        cognito_domain = (
+            f"{environment_config.cognito.prefix_domain}.auth.{self.region}.amazoncognito.com"
+        )
+
+        if environment_config.cognito.custom_domain_enabled:
+            custom_domain_name = f"{environment_config.cognito.auth_subdomain}.{zone_name}"
+            custom_domain = cognito.UserPoolDomain(
+                self,
+                "CustomDomain",
+                user_pool=cognito_user_pool,
+                custom_domain=cognito.CustomDomainOptions(
+                    domain_name=custom_domain_name, certificate=certificate
+                ),
+                managed_login_version=cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
+            )
+            route53.ARecord(
+                self,
+                "CustomDomainAlias",
+                zone=zone,
+                record_name=custom_domain_name,
+                target=route53.RecordTarget.from_alias(targets.UserPoolDomainTarget(custom_domain)),
+            )
+            cognito_domain = custom_domain_name
+
         ssm.StringParameter(
             self,
             "UserPoolIdParameter",
@@ -121,7 +148,7 @@ class PlatformAuthStack(Stack):
             self,
             "CognitoDomainParameter",
             parameter_name=f"/avila-labs/{environment_config.env_slug}/cdk-platform-infra/cognito/domain",
-            string_value=f"{environment_config.cognito.prefix_domain}.auth.{self.region}.amazoncognito.com",
+            string_value=cognito_domain,
         )
 
         Tags.of(self).add("Project", "cdk-platform-infra")

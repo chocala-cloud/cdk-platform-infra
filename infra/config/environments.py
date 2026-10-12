@@ -25,7 +25,10 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
         region=REGION,
         zone=ZoneConfig(zone_id=DEV_ZONE_ID, zone_name="dev.chocala.cloud"),
         cognito=CognitoConfig(
-            prefix_domain="chocala-development", ses_email_enabled=False, email_otp_enabled=False
+            prefix_domain="chocala-development",
+            ses_email_enabled=False,
+            email_otp_enabled=False,
+            custom_domain_enabled=False,
         ),
         waf=WafConfig(enabled=False, origin_verify="off", rate_limit=300, rate_window_sec=60),
     ),
@@ -40,7 +43,10 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             delegations=(Delegation(zone_name="dev.chocala.cloud", name_servers=DEV_NAME_SERVERS),),
         ),
         cognito=CognitoConfig(
-            prefix_domain="chocala-production", ses_email_enabled=False, email_otp_enabled=False
+            prefix_domain="chocala-production",
+            ses_email_enabled=False,
+            email_otp_enabled=False,
+            custom_domain_enabled=False,
         ),
         waf=WafConfig(enabled=False, origin_verify="off", rate_limit=600, rate_window_sec=60),
     ),

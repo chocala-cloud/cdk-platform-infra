@@ -44,3 +44,11 @@ def test_waf_rate_limits() -> None:
 
     assert (development.rate_limit, development.rate_window_sec) == (300, 60)
     assert (production.rate_limit, production.rate_window_sec) == (600, 60)
+
+
+def test_cognito_custom_domain_starts_disabled_everywhere() -> None:
+    for config in environments.values():
+        assert (config.cognito.custom_domain_enabled, config.cognito.auth_subdomain) == (
+            False,
+            "auth",
+        )
