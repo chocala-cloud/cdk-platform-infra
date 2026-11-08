@@ -6,7 +6,7 @@ from app import build_app
 pytestmark = pytest.mark.infra
 
 
-def test_app_creates_both_stacks_for_every_environment() -> None:
+def test_app_creates_every_stack_for_every_environment() -> None:
     app = build_app()
     stacks = [child for child in app.node.children if isinstance(child, Stack)]
 
@@ -18,6 +18,8 @@ def test_app_creates_both_stacks_for_every_environment() -> None:
         ("Platform-production", "792289066708", "eu-west-1", True),
         ("PlatformAuth-development", "068889454979", "eu-west-1", False),
         ("PlatformAuth-production", "792289066708", "eu-west-1", True),
+        ("PlatformBus-development", "068889454979", "eu-west-1", False),
+        ("PlatformBus-production", "792289066708", "eu-west-1", True),
         ("PlatformGlobal-development", "068889454979", "us-east-1", False),
         ("PlatformGlobal-production", "792289066708", "us-east-1", True),
     ]
