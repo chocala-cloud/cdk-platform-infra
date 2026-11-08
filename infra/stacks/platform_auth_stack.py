@@ -38,7 +38,7 @@ class PlatformAuthStack(Stack):
 
         cognito_user_pool = cognito.UserPool(
             self,
-            "UserPool",
+            "ChocalaWebUserPool",
             user_pool_name=f"chocala-{environment_config.env_slug}",
             feature_plan=cognito.FeaturePlan.ESSENTIALS,
             sign_in_aliases=cognito.SignInAliases(

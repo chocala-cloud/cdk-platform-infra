@@ -18,7 +18,7 @@ from tests.support.factory.config import (
 
 pytestmark = pytest.mark.infra
 
-USER_POOL = "UserPool6BA7E5F2"
+USER_POOL = "ChocalaWebUserPool1E1F5885"
 EMAIL_IDENTITY = "EmailIdentity7187767D"
 CUSTOM_DOMAIN = "CustomDomain21DD44B6"
 
