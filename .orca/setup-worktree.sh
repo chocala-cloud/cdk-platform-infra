@@ -13,7 +13,7 @@ setopt pipefail
 # ---- per-repo configuration -----------------------------------------------------------------
 # Local-only paths (gitignored or git-excluded) every worktree needs: specs/plans and the learning
 # guide (docs/), env files, the Conductor local settings and the Claude config.
-LOCAL_PATHS=(docs dotenvs .claude .conductor .envrc.local)
+LOCAL_PATHS=(docs dotenvs .claude .envrc.local)
 # Root dot files copied too (.env, .env.dev, ...)
 LOCAL_GLOBS=('.env' '.env.*')
 BRANCH_TYPES=(feat fix chore docs refactor test ci) # same list as the Conductor rename_branch prompt
