@@ -49,3 +49,11 @@ def test_waf_rate_limits() -> None:
 def test_cognito_custom_domain_is_enabled_everywhere() -> None:
     for config in environments.values():
         assert config.cognito.custom_domain_enabled is True
+
+
+def test_github_deploys_main_in_dev_and_owner_tags_in_prod() -> None:
+    development = environments["DEVELOPMENT"].github
+    production = environments["PRODUCTION"].github
+
+    assert (development.deploy_ref, development.deploy_actor_id) == ("refs/heads/main", None)
+    assert (production.deploy_ref, production.deploy_actor_id) == ("refs/tags/v*", "12084834")

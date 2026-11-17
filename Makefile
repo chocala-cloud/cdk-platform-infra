@@ -2,7 +2,7 @@ CDK := npx --yes aws-cdk@2
 DEV_PROFILE := avila-labs-dev
 PROD_PROFILE := avila-labs-prod
 
-.PHONY: install format check-format lint typecheck conventions test mutation check synth diff-dev deploy-dev diff-prod deploy-prod
+.PHONY: install format check-format lint typecheck conventions test mutation check synth diff-dev deploy-dev diff-prod deploy-prod deploy-github-stack-dev deploy-github-stack-prod
 
 install:
 	uv sync --all-groups
@@ -49,3 +49,9 @@ diff-prod:
 
 deploy-prod:
 	$(CDK) deploy 'Platform*-production' --profile $(PROD_PROFILE)
+
+deploy-github-stack-dev:
+	$(CDK) deploy 'GithubAccessPlatform-development' --profile $(DEV_PROFILE)
+
+deploy-github-stack-prod:
+	$(CDK) deploy 'GithubAccessPlatform-production' --profile $(PROD_PROFILE)

@@ -1,6 +1,7 @@
 from infra.config.cognito import CognitoConfig
 from infra.config.delegation import Delegation
 from infra.config.environment import EnvironmentConfig, EnvironmentName
+from infra.config.github import GithubConfig
 from infra.config.waf import WafConfig
 from infra.config.zone import ZoneConfig
 
@@ -31,6 +32,7 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             custom_domain_enabled=True,
         ),
         waf=WafConfig(enabled=False, origin_verify="off", rate_limit=300, rate_window_sec=60),
+        github=GithubConfig(deploy_ref="refs/heads/main"),
     ),
     "PRODUCTION": EnvironmentConfig(
         env="PRODUCTION",
@@ -49,5 +51,6 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             custom_domain_enabled=True,
         ),
         waf=WafConfig(enabled=False, origin_verify="off", rate_limit=600, rate_window_sec=60),
+        github=GithubConfig(deploy_ref="refs/tags/v*", deploy_actor_id="12084834"),
     ),
 }
