@@ -7,7 +7,7 @@ These rules apply to every session in this repo.
 - **Stage explicit paths** (`git add infra/ tests/ ...`), never `git add -A` or `git add .`. Never
   stage `docs/`, `dotenvs/`, `.envrc.local` or `cdk.out/`.
 - **Never deploy.** `make deploy-dev` runs only when the owner asks in this conversation;
-  `make deploy-prod` and `make deploy-access-*` are run by the owner, never by Claude. Merging to
+  `make deploy-prod` and `make deploy-github-stack-*` are run by the owner, never by Claude. Merging to
   `main` deploys dev and pushing a `v*.*.*` tag deploys prod: Claude does neither. `make diff-dev` and
   `make diff-prod` are read-only and allowed.
 - **Tests wait for approval.** Stop once the production change passes `make typecheck` and

@@ -29,8 +29,8 @@ make diff-dev       # profile avila-labs-dev
 make deploy-dev
 make diff-prod      # profile avila-labs-prod
 make deploy-prod
-make deploy-access-dev    # GitHub Actions roles, owner only
-make deploy-access-prod
+make deploy-github-stack-dev    # GitHub Actions roles, owner only
+make deploy-github-stack-prod
 ```
 
 ## Deploys
@@ -46,4 +46,4 @@ GitHub Actions deploys the `Platform*-<env>` stacks; the local `make deploy-*` t
   A new zone delegation also goes locally, production before development.
 
 The roles live in `GithubAccessPlatform-<env>` and are deployed only from a workstation, before the
-first workflow run: `make deploy-access-dev` and `make deploy-access-prod`.
+first workflow run: `make deploy-github-stack-dev` and `make deploy-github-stack-prod`.

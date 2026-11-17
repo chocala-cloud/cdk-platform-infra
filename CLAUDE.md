@@ -44,19 +44,19 @@ tests/
 
 ## Commands
 
-| Command                                | What it does                                               |
-| -------------------------------------- | ---------------------------------------------------------- |
-| `make install`                         | `uv sync --all-groups` and the pre-commit hook             |
-| `make format`                          | `ruff format` + `ruff check --fix`                         |
-| `make typecheck`                       | `mypy` (strict) on `infra`, `tests`, `app.py`              |
-| `make test`                            | `pytest --cov` (fails under the coverage floor)            |
-| `make conventions`                     | complexipy: cognitive complexity of `infra/` and `app.py`  |
-| `make mutation`                        | mutmut on `infra/` (`MUTANTS='infra.stacks.x*'` to narrow) |
-| `make synth`                           | `cdk synth --quiet`, no AWS credentials needed             |
-| `make check`                           | format check, types, complexity, tests, synth: as in CI    |
-| `make diff-dev` / `make diff-prod`     | `cdk diff` against the account, SSO profile                |
-| `make deploy-dev` / `make deploy-prod` | owner only (`.claude/rules/workflow.md`)                   |
-| `make deploy-access-dev` / `-prod`     | owner only: the GitHub Actions roles                       |
+| Command                                  | What it does                                               |
+| ---------------------------------------- | ---------------------------------------------------------- |
+| `make install`                           | `uv sync --all-groups` and the pre-commit hook             |
+| `make format`                            | `ruff format` + `ruff check --fix`                         |
+| `make typecheck`                         | `mypy` (strict) on `infra`, `tests`, `app.py`              |
+| `make test`                              | `pytest --cov` (fails under the coverage floor)            |
+| `make conventions`                       | complexipy: cognitive complexity of `infra/` and `app.py`  |
+| `make mutation`                          | mutmut on `infra/` (`MUTANTS='infra.stacks.x*'` to narrow) |
+| `make synth`                             | `cdk synth --quiet`, no AWS credentials needed             |
+| `make check`                             | format check, types, complexity, tests, synth: as in CI    |
+| `make diff-dev` / `make diff-prod`       | `cdk diff` against the account, SSO profile                |
+| `make deploy-dev` / `make deploy-prod`   | owner only (`.claude/rules/workflow.md`)                   |
+| `make deploy-github-stack-dev` / `-prod` | owner only: the GitHub Actions roles                       |
 
 Tooling runs through mise (`mise exec -- <cmd>`) when `uv` or `node` are not on the `PATH`.
 
