@@ -14,6 +14,8 @@ def test_app_creates_every_stack_for_every_environment() -> None:
         (stack.stack_name, stack.account, stack.region, stack.termination_protection)
         for stack in stacks
     ) == [
+        ("GithubAccessPlatform-development", "068889454979", "eu-west-1", False),
+        ("GithubAccessPlatform-production", "792289066708", "eu-west-1", True),
         ("Platform-development", "068889454979", "eu-west-1", False),
         ("Platform-production", "792289066708", "eu-west-1", True),
         ("PlatformAuth-development", "068889454979", "eu-west-1", False),

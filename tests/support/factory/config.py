@@ -1,6 +1,7 @@
 from infra.config.cognito import CognitoConfig
 from infra.config.delegation import Delegation
 from infra.config.environment import EnvironmentConfig, EnvironmentName, EnvironmentSlug
+from infra.config.github import GithubConfig
 from infra.config.waf import OriginVerifyMode, WafConfig
 from infra.config.zone import ZoneConfig
 
@@ -18,6 +19,8 @@ TEST_NAME_SERVERS = (
 TEST_PREFIX_DOMAIN = "example-development"
 TEST_RATE_LIMIT = 1000
 TEST_RATE_WINDOW_SEC = 300
+TEST_DEPLOY_REF = "refs/heads/main"
+TEST_DEPLOY_ACTOR_ID = "1234567"
 
 _SLUGS: dict[EnvironmentName, EnvironmentSlug] = {
     "DEVELOPMENT": "development",
@@ -76,6 +79,14 @@ def create_waf(
     )
 
 
+def create_github(
+    *,
+    deploy_ref: str = TEST_DEPLOY_REF,
+    deploy_actor_id: str | None = None,
+) -> GithubConfig:
+    return GithubConfig(deploy_ref=deploy_ref, deploy_actor_id=deploy_actor_id)
+
+
 def create_config(
     *,
     env: EnvironmentName = "DEVELOPMENT",
@@ -83,6 +94,7 @@ def create_config(
     zone: ZoneConfig | None = None,
     cognito: CognitoConfig | None = None,
     waf: WafConfig | None = None,
+    github: GithubConfig | None = None,
 ) -> EnvironmentConfig:
     return EnvironmentConfig(
         env=env,
@@ -92,4 +104,5 @@ def create_config(
         zone=zone or create_zone(),
         cognito=cognito or create_cognito(),
         waf=waf or create_waf(),
+        github=github or create_github(),
     )

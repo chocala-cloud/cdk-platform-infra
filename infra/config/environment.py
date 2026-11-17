@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from infra.config.cognito import CognitoConfig
+from infra.config.github import GithubConfig
 from infra.config.waf import WafConfig
 from infra.config.zone import ZoneConfig
 
@@ -18,6 +19,7 @@ class EnvironmentConfig:
     zone: ZoneConfig
     waf: WafConfig
     cognito: CognitoConfig
+    github: GithubConfig
 
     def __post_init__(self) -> None:
         # The slug builds SSM paths, secret names and stack names: always the lowercase name

@@ -29,4 +29,21 @@ make diff-dev       # profile avila-labs-dev
 make deploy-dev
 make diff-prod      # profile avila-labs-prod
 make deploy-prod
+make deploy-access-dev    # GitHub Actions roles, owner only
+make deploy-access-prod
 ```
+
+## Deploys
+
+GitHub Actions deploys the `Platform*-<env>` stacks; the local `make deploy-*` targets keep working.
+
+- **Pull request:** the "CDK diff" checks show the development and production diffs in the job
+  summary.
+- **Merge to `main`:** "Deploy DEV" runs the tests and deploys `Platform*-development`.
+- **Tag `v*.*.*` pushed by the owner:** "Deploy PROD" runs the tests, shows the diff and deploys
+  `Platform*-production`. AWS refuses the role to anyone else.
+- **Replacements and deletions** fail in CI (`--require-approval destructive`): deploy them locally.
+  A new zone delegation also goes locally, production before development.
+
+The roles live in `GithubAccessPlatform-<env>` and are deployed only from a workstation, before the
+first workflow run: `make deploy-access-dev` and `make deploy-access-prod`.

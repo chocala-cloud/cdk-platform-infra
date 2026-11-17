@@ -28,14 +28,18 @@ infra/
 │   ├── delegation.py        # Delegation
 │   ├── waf.py               # WafConfig, OriginVerifyMode
 │   ├── cognito.py           # CognitoConfig
+│   ├── github.py            # GithubConfig: which ref and actor may deploy from Actions
 │   └── domain.py            # validate_domain, shared by zone and delegation
 └── stacks/
     ├── platform_stack.py         # Platform-<env>, the environment's region
     ├── platform_auth_stack.py    # PlatformAuth-<env>, the environment's region (Cognito, SES)
-    └── platform_global_stack.py  # PlatformGlobal-<env>, us-east-1 (CloudFront scope)
+    ├── platform_bus_stack.py     # PlatformBus-<env>, the environment's region (event bus)
+    ├── platform_global_stack.py  # PlatformGlobal-<env>, us-east-1 (CloudFront scope)
+    └── github_access_stack.py    # GithubAccessPlatform-<env>: Actions OIDC roles, deployed locally only
 tests/
 ├── infra/                   # assertions on synthesised templates, mirrors infra/
 └── support/                 # create_app() and config factories
+.github/workflows/           # CI, CDK diff on pull requests, Deploy DEV (main), Deploy PROD (v*.*.* tag)
 ```
 
 ## Commands
@@ -52,6 +56,7 @@ tests/
 | `make check`                           | format check, types, complexity, tests, synth: as in CI    |
 | `make diff-dev` / `make diff-prod`     | `cdk diff` against the account, SSO profile                |
 | `make deploy-dev` / `make deploy-prod` | owner only (`.claude/rules/workflow.md`)                   |
+| `make deploy-access-dev` / `-prod`     | owner only: the GitHub Actions roles                       |
 
 Tooling runs through mise (`mise exec -- <cmd>`) when `uv` or `node` are not on the `PATH`.
 
@@ -68,6 +73,7 @@ Tooling runs through mise (`mise exec -- <cmd>`) when `uv` or `node` are not on 
 | Tests                                           | `testing-strategy.md` (invariants) + `generate-infra-tests` (procedure) |
 | Python tooling                                  | `python-tooling.md`                                                     |
 | AWS access                                      | `aws-access.md`                                                         |
+| GitHub workflows (`.github/`)                   | `github-workflows.md`                                                   |
 | Code shape                                      | `design/*.md`, `code-comments.md`                                       |
 
 ## Important reminders
