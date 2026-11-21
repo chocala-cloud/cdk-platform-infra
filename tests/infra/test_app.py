@@ -22,6 +22,8 @@ def test_app_creates_every_stack_for_every_environment() -> None:
         ("PlatformAuth-production", "792289066708", "eu-west-1", True),
         ("PlatformBus-development", "068889454979", "eu-west-1", False),
         ("PlatformBus-production", "792289066708", "eu-west-1", True),
+        ("PlatformCloudWatch-development", "068889454979", "eu-west-1", False),
+        ("PlatformCloudWatch-production", "792289066708", "eu-west-1", True),
         ("PlatformGlobal-development", "068889454979", "us-east-1", False),
         ("PlatformGlobal-production", "792289066708", "us-east-1", True),
     ]

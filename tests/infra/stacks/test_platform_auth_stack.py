@@ -71,7 +71,7 @@ def test_stack_owns_its_resources(dev: Template) -> None:
     dev.resource_count_is("AWS::Cognito::UserPool", 1)
     dev.resource_count_is("AWS::Cognito::UserPoolDomain", 1)
     dev.resource_count_is("AWS::SES::EmailIdentity", 1)
-    dev.resource_count_is("AWS::Route53::RecordSet", 3)
+    dev.resource_count_is("AWS::Route53::RecordSet", 6)
     dev.resource_count_is("AWS::SSM::Parameter", 4)
 
 
@@ -217,7 +217,7 @@ def test_email_identity_is_the_zone(dev: Template) -> None:
 
 
 def test_email_identity_writes_its_dkim_records_in_the_zone(dev: Template) -> None:
-    records = dev.find_resources("AWS::Route53::RecordSet")
+    records = dev.find_resources("AWS::Route53::RecordSet", {"Properties": {"Type": "CNAME"}})
     assert records, "no DKIM record in the template"
 
     for index, record in enumerate(records.values(), start=1):
@@ -245,7 +245,7 @@ def test_custom_domain_adds_a_domain_and_its_alias(custom: Template) -> None:
     custom.resource_count_is("AWS::Cognito::UserPool", 1)
     custom.resource_count_is("AWS::Cognito::UserPoolDomain", 2)
     custom.resource_count_is("AWS::SES::EmailIdentity", 1)
-    custom.resource_count_is("AWS::Route53::RecordSet", 4)
+    custom.resource_count_is("AWS::Route53::RecordSet", 7)
     custom.resource_count_is("AWS::SSM::Parameter", 4)
 
 
@@ -345,13 +345,18 @@ def test_logical_ids_never_change(dev: Template) -> None:
     # Renaming a construct ID makes CloudFormation replace the resource
     assert set(dev.to_json()["Resources"]) == {
         "CognitoDomainParameterAB13218C",
+        "DmarcRecord17E400DB",
         EMAIL_IDENTITY,
         "EmailIdentityDkimDnsToken1BA32ACB3",
         "EmailIdentityDkimDnsToken2BBEBB8EC",
         "EmailIdentityDkimDnsToken3BB5E8A49",
+        "EmailIdentityMailFromMxRecordCEAAECD0",
+        "EmailIdentityMailFromTxtRecordE6B5E5D0",
         "IssuerUrlParameter63AEE8A4",
         "PrefixDomain15043229",
         USER_POOL,
+        "UserNotificationLogDelivery",
+        "UserNotificationLogGroupA8990D6D",
         "UserPoolArnParameter78D8D44D",
         "UserPoolIdParameter574506B4",
     }
@@ -363,13 +368,18 @@ def test_custom_domain_logical_ids_never_change(custom: Template) -> None:
         "CognitoDomainParameterAB13218C",
         CUSTOM_DOMAIN,
         "CustomDomainAlias28E1FE2E",
+        "DmarcRecord17E400DB",
         EMAIL_IDENTITY,
         "EmailIdentityDkimDnsToken1BA32ACB3",
         "EmailIdentityDkimDnsToken2BBEBB8EC",
         "EmailIdentityDkimDnsToken3BB5E8A49",
+        "EmailIdentityMailFromMxRecordCEAAECD0",
+        "EmailIdentityMailFromTxtRecordE6B5E5D0",
         "IssuerUrlParameter63AEE8A4",
         "PrefixDomain15043229",
         USER_POOL,
+        "UserNotificationLogDelivery",
+        "UserNotificationLogGroupA8990D6D",
         "UserPoolArnParameter78D8D44D",
         "UserPoolIdParameter574506B4",
     }

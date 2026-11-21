@@ -4,6 +4,7 @@ from infra.config.environments import GLOBAL_REGION, environments
 from infra.stacks.github_access_stack import GithubAccessStack
 from infra.stacks.platform_auth_stack import PlatformAuthStack
 from infra.stacks.platform_bus_stack import PlatformBusStack
+from infra.stacks.platform_cloudwatch_stack import PlatformCloudWatchStack
 from infra.stacks.platform_global_stack import PlatformGlobalStack
 from infra.stacks.platform_stack import PlatformStack
 
@@ -28,7 +29,7 @@ def build_app() -> App:
             termination_protection=config.termination_protection,
             description=f"Platform ({config.env}): DNS delegation and SSM contract",
         )
-        PlatformAuthStack(
+        auth_stack = PlatformAuthStack(
             app,
             f"PlatformAuth-{config.env_slug}",
             environment_config=config,
@@ -37,6 +38,15 @@ def build_app() -> App:
             cross_region_references=True,
             termination_protection=config.termination_protection,
             description=f"Platform auth ({config.env}): Cognito user pool",
+        )
+        PlatformCloudWatchStack(
+            app,
+            f"PlatformCloudWatch-{config.env_slug}",
+            environment_config=config,
+            user_notification_log_group=auth_stack.user_notification_log_group,
+            env=Environment(account=config.account, region=config.region),
+            termination_protection=config.termination_protection,
+            description=f"Platform CloudWatch ({config.env}): email dashboard",
         )
         PlatformBusStack(
             app,
