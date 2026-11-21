@@ -1,6 +1,8 @@
 # Local docs (specs/plans), copied into each worktree
 docs/
 .DS_Store
+# IDE settings
+.idea/
 # Environment files
 .env
 .env.*
