@@ -1,20 +1,15 @@
 # cdk-platform-infra — AI Developer Guide
 
-Shared AWS platform infrastructure for avila-labs, in AWS CDK v2 with Python 3.13: DNS zones and
+Shared AWS platform infrastructure for avila-labs, in AWS CDK v2 with Python 3.14: DNS zones and
 delegation, the wildcard certificate, the Amplify web ACL with its origin-verify secret, and the SSM
-parameters other repos consume. Two accounts (dev,
-prod), one synth builds both.
+parameters other repos consume. Two accounts (dev, prod), one synth builds both.
 
 ## Essential reading
 
 1. This file — layout, commands, where each convention lives.
-2. `.claude/rules/` — the conventions. Rules without `paths` load in every session; the rest load when
-   a matching file is read. **Read a file of the area before writing in it**, so its rules load.
-3. `.claude/skills/` — the procedures:
-   - `develop-infra-change` — the order to build an infra change in, up to the owner's approval of the
-     production diff
-   - `generate-infra-tests` — the tests of an approved change: templates, factories, run protocol,
-     mutation testing
+2. `.claude/rules/` — the conventions and the procedures. Rules without `paths` load in every session; the
+   rest load when a matching file is read. **Read a file of the area before writing in it**, so its rules
+   load.
 
 ## Layout
 
@@ -41,41 +36,45 @@ tests/
 ├── infra/                   # assertions on synthesised templates, mirrors infra/
 └── support/                 # create_app() and config factories
 .github/workflows/           # CI, CDK diff on pull requests, Deploy DEV (main), Deploy PROD (v*.*.* tag)
+.importlinter                # architecture contracts (make lint-arch)
+ruff.toml, mypy.ini, pytest.toml, .coveragerc.toml, complexipy.toml  # one config file per tool
 ```
 
 ## Commands
 
-| Command                                  | What it does                                               |
-| ---------------------------------------- | ---------------------------------------------------------- |
-| `make install`                           | `uv sync --all-groups` and the pre-commit hook             |
-| `make format`                            | `ruff format` + `ruff check --fix`                         |
-| `make typecheck`                         | `mypy` (strict) on `infra`, `tests`, `app.py`              |
-| `make test`                              | `pytest --cov` (fails under the coverage floor)            |
-| `make conventions`                       | complexipy: cognitive complexity of `infra/` and `app.py`  |
-| `make mutation`                          | mutmut on `infra/` (`MUTANTS='infra.stacks.x*'` to narrow) |
-| `make synth`                             | `cdk synth --quiet`, no AWS credentials needed             |
-| `make check`                             | format check, types, complexity, tests, synth: as in CI    |
-| `make diff-dev` / `make diff-prod`       | `cdk diff` against the account, SSO profile                |
-| `make deploy-dev` / `make deploy-prod`   | owner only (`.claude/rules/workflow.md`)                   |
-| `make deploy-github-stack-dev` / `-prod` | owner only: the GitHub Actions roles                       |
+| Command                                  | What it does                                                   |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| `make install`                           | `uv sync --all-groups` and the pre-commit hook                 |
+| `make format`                            | `ruff format` + `ruff check --fix`                             |
+| `make typecheck`                         | `mypy` (strict) on `infra`, `tests` and `app.py`               |
+| `make lint-arch`                         | import-linter: config free of the CDK, independent stacks      |
+| `make conventions`                       | complexipy: cognitive complexity of `infra/` and `app.py`      |
+| `make test` / `make test-infra`          | the tests                                                      |
+| `make coverage`                          | the tests with the coverage floor                              |
+| `make mutation`                          | mutmut on `infra/` (`MUTANTS='infra.stacks.x*'` to narrow)     |
+| `make synth`                             | `cdk synth --quiet`, no AWS credentials needed                 |
+| `make check`                             | format check, types, architecture, complexity, coverage, synth |
+| `make diff-dev` / `make diff-prod`       | `cdk diff` against the account, SSO profile                    |
+| `make deploy-dev` / `make deploy-prod`   | owner only (`.claude/rules/workflow.md`)                       |
+| `make deploy-github-stack-dev` / `-prod` | owner only: the GitHub Actions roles                           |
 
 Tooling runs through mise (`mise exec -- <cmd>`) when `uv` or `node` are not on the `PATH`.
 
 ## Where conventions live
 
-| Area                                            | Rule                                                                    |
-| ----------------------------------------------- | ----------------------------------------------------------------------- |
-| Working agreements: commits, deploys, approvals | `workflow.md`, `git.md`                                                 |
-| Synth determinism                               | `cdk-synth.md`                                                          |
-| Stack code style, construct IDs                 | `cdk-stack-style.md`                                                    |
-| Removal policies, regions, tags                 | `cdk-resources.md`                                                      |
-| SSM parameters other repos read                 | `ssm-contract.md`                                                       |
-| `infra/config/`                                 | `environment-config.md`                                                 |
-| Tests                                           | `testing-strategy.md` (invariants) + `generate-infra-tests` (procedure) |
-| Python tooling                                  | `python-tooling.md`                                                     |
-| AWS access                                      | `aws-access.md`                                                         |
-| GitHub workflows (`.github/`)                   | `github-workflows.md`                                                   |
-| Code shape                                      | `design/*.md`, `code-comments.md`                                       |
+| Area                                            | Rule                              |
+| ----------------------------------------------- | --------------------------------- |
+| Working agreements: commits, deploys, approvals | `workflow.md`, `git.md`           |
+| Synth determinism                               | `cdk-synth.md`                    |
+| Stack code style, construct IDs                 | `cdk-stack-style.md`              |
+| Removal policies, regions, tags                 | `cdk-resources.md`                |
+| SSM parameters other repos read                 | `ssm-contract.md`                 |
+| `infra/config/`                                 | `environment-config.md`           |
+| Tests, coverage and mutation                    | `testing-strategy.md`             |
+| Python tooling                                  | `python-tooling.md`               |
+| AWS access                                      | `aws-access.md`                   |
+| GitHub workflows (`.github/`)                   | `github-workflows.md`             |
+| Code shape                                      | `design/*.md`, `code-comments.md` |
 
 ## Important reminders
 

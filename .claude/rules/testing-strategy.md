@@ -1,96 +1,83 @@
 ---
 paths:
   - "tests/**"
-  - "pyproject.toml"
   - "docs/**/*.md"
 ---
 
 # Testing conventions
 
-This file holds the **invariants**: what must be true of any test in this repo. The **procedure**
-(when to write them, templates, run protocol, mutation testing) lives in the
-[`generate-infra-tests`](../skills/generate-infra-tests/SKILL.md) skill. Don't restate one in the
-other.
+The invariants every test in this repo keeps. Tests for a production change are written after the owner
+approves its `cdk diff` (`workflow.md`).
 
-The system under test is the synthesised template, plus the validation in `infra/config/`. There is
-one layer: `tests/infra/`, mirroring `infra/`.
+## Layers
+
+| Layer    | Directory / marker      | What it tests                                                   | Doubles                                  |
+| -------- | ----------------------- | --------------------------------------------------------------- | ---------------------------------------- |
+| infra    | `tests/infra` / `infra` | the synthesised templates and the validation in `infra/config/` | none: synth is pure                      |
+| mutation | `make mutation`         | that the infra tests notice changes                             | mutmut (`--max-children 1` for CDK code) |
+
+The platform has no Lambda code, so it has no unit, integration, functional or packaging layer. import-linter
+keeps `infra.config` free of the CDK, the stacks independent of each other and `infra` free of `tests`.
 
 ## Naming and structure
 
-- Test module: `tests/infra/<path>/test_<module>.py`, mirroring the module under test. Each declares
-  `pytestmark = pytest.mark.infra`.
-- Test name: `test_<subject>_<behaviour>` in plain English (`test_zone_is_imported_not_created`).
-  Never `test_should_*`, never a number.
-- The synthesised `Template` is a function-scoped fixture (the default, no `scope=`). A variant
-  config gets its own fixture. Never `scope="module"`: mutmut maps mutants to the tests that build
-  the stack, so a test reusing a module fixture is never run against a mutant.
-- One behaviour per test, in arrange / act / assert order, the phases separated by a blank line.
-  `# arrange`, `# act`, `# assert` comments are welcome when they help to read the test; a two-line
-  test needs none.
+- A test module mirrors its module: `tests/infra/<path>/test_<file>.py` for `infra/<path>/<file>.py`. Each
+  declares `pytestmark = pytest.mark.infra`.
+- Test name: `test_<subject>_<behaviour>` in plain English (`test_zone_is_imported_not_created`). Never
+  `test_should_*`, never a number, never a layer suffix: the marker says the layer.
+- One behaviour per test, arrange / act / assert separated by a blank line.
 - Tests are independent of order: pytest-randomly shuffles them on every run.
-- `@pytest.mark.parametrize` gets `ids=` when the values do not explain the case on their own.
+- `@pytest.mark.parametrize` gets `ids=` when the values do not explain the case.
 
-## Factories and apps
+## Inputs and expected values
 
-- Build config objects with the factory functions of `tests/support/factory/config.py`
-  (`create_delegation`, `create_zone`, `create_waf`, `create_config`): one per config type, keyword-only overrides,
-  defaults from `TEST_*` constants. Never call `Delegation(...)`, `ZoneConfig(...)` or
-  `WafConfig(...)` or `EnvironmentConfig(...)` in a test; a rejection test passes the bad value to the factory.
-- A variation of an object already built is `dataclasses.replace(obj, field=value)`. A field the tests
-  vary repeatedly becomes a factory parameter instead.
-- A new config type gets its factory in the same change. A new config field gets a factory parameter
-  only when a test varies it.
-- Inputs come from the `TEST_*` constants. **Expected outputs are written literally** (an SSM path, a
-  `DomainName`), so the test pins the contract instead of recomputing it.
+- Config objects come from the factories in `tests/support/factory/config.py` (`create_config`,
+  `create_zone`, `create_waf`, ...), one per config type, keyword-only, with `TEST_*` defaults. Never call a
+  config type (`ZoneConfig(...)`, `EnvironmentConfig(...)`) in a test. A rejection test passes the bad value
+  to the factory.
+- A variation of an object already built is `dataclasses.replace(obj, field=value)`; a field the tests vary
+  repeatedly becomes a factory parameter. A new config type gets its factory in the same change; a new field
+  gets a parameter only when a test varies it.
+- Expected outputs are written **literally** (an SSM path, a `DomainName`, an IAM statement), so the test
+  pins the contract instead of recomputing it.
 - Only `test_environments.py` and `test_app.py` use the real `environments`.
-- Build apps with `tests.support.cdk_app.create_app()` (feature flags from `cdk.json`). Never a bare
-  `App()` in stack tests: the tested template would differ from the deployed one. (`app.py`'s
-  `build_app()` uses a bare `App()` on purpose: the CLI injects `cdk.json`'s context when it runs it.)
 
-## What to assert
+## Infra tests
 
-- Every infra change ships with an assertion in `tests/infra/`.
-- Each stack module has a `test_logical_ids_never_change` asserting the exact set of logical IDs: a
-  renamed construct ID replaces the resource. A deliberate new resource adds its ID there.
-- Every property that only exists in the cloud is asserted on the template: IAM actions and resource
-  ARNs (no `*`), `DeletionPolicy`/`UpdateReplacePolicy` and deletion protection on stateful
-  resources, WAF scope, rules and default action.
-- A published contract (the set of SSM parameter names) is asserted by exact equality, not
-  membership, so an extra or a missing parameter fails.
-- The count of each resource type the stack owns is pinned with `resource_count_is`.
+- Build apps with `tests.support.cdk_app.create_app()` (feature flags from `cdk.json`), never a bare `App()`:
+  the tested template would differ from the deployed one. `app.py`'s `build_app()` uses a bare `App()` on
+  purpose: the CLI injects `cdk.json`'s context.
+- The synthesised `Template` is a function-scoped fixture, one per config variant; never `scope="module"`
+  (mutmut maps mutants to the tests that build the stack).
+- Each stack module has `test_logical_ids_never_change` with the exact set of logical IDs: a renamed
+  construct ID replaces the resource.
+- A published contract (the SSM parameters a stack writes) is asserted by exact equality.
+- Every cloud-only property is asserted: IAM actions and resource ARNs (no `*`),
+  `DeletionPolicy`/`UpdateReplacePolicy` and deletion protection on stateful resources, WAF scope, rules and
+  default action.
+- `resource_count_is` pins the count of each resource type a stack owns.
+- Every change ships with its tests: each resource it adds has its count and properties asserted, each
+  validation a rejection test (both sides of a boundary), and a new stack or environment its row in the stack
+  table of `test_app.py`.
 
 ## Assertions
 
-- Plain `assert`, which pytest rewrites to show every value on failure. No `unittest` assertion
-  methods, no assertion libraries.
-- No `unittest.mock`, `monkeypatch` or patched AWS clients: synth is pure, so there is nothing to
-  double. A test that seems to need one is testing the wrong thing.
-- Structured matchers only (`has_resource_properties`, `find_resources`, `resource_count_is`,
-  `Match.object_like`). No substring checks on `to_json()`.
-- `has_resource_properties` passes when **any one** resource matches. Never wrap it in `Match.not_`;
-  for "none has P" use `resource_count_is(type, 0)` or enumerate `find_resources`. For "every X has P",
-  enumerate `find_resources` too.
-- Every negative or enumerating assertion carries a guard proving its subject was found
-  (`assert policies, "no policy on the role"`). Without it, a renamed construct makes the test pass
-  vacuously.
-- `pytest.raises` always has `match=` on the message.
-- `xfail` only with `strict=True` and a `reason`. Never `skip` a test to make a build pass.
+- Plain `assert`; structured template matchers (`has_resource_properties`, `find_resources`,
+  `resource_count_is`, `Match.object_like`); no substring checks on `to_json()`. No `unittest.mock`,
+  `monkeypatch` or patched AWS clients: synth is pure, so there is nothing to double.
+- Never wrap `has_resource_properties` in `Match.not_`: it passes when any one resource matches. For "none
+  has P" use `resource_count_is(type, 0)`; for "every X has P" enumerate `find_resources`. Every negative or
+  enumerating assertion carries a guard proving its subject was found
+  (`assert policies, "no policy on the role"`).
+- A test that cannot fail (`assert True`, an assertion over an empty collection, a `parametrize` over a list
+  that can be empty) is a defect.
+- `pytest.raises` always has `match=`.
+- `xfail` only with `strict=True` and a `reason`. Never `skip` to make a build pass.
 
-## Anti-patterns a reviewer checks
+## Not covered locally
 
-- A config type constructed in a test instead of through its factory.
-- A test that depends on another test having run first.
-- A bare `App()` in a stack test.
-- `Match.not_` around `has_resource_properties`, or a negative assertion without a guard.
-- A test that cannot fail (`assert True`, an assertion over an empty collection, a `parametrize` over
-  a list that can be empty).
-- **Incomplete coverage of the change:** every resource or property the change adds has an assertion,
-  and every validation it adds has a rejection test. A survivor in mutation testing on a changed line
-  is the proof (`design/boy-scout.md`).
-
-## Not covered by synth tests
-
-Never claim these are tested by `tests/infra/`. They are verified after `make deploy-dev`:
+Verified after `make deploy-dev`, never claimed by a local test. A behaviour synth cannot answer goes here,
+not into a test.
 
 | Behaviour                                   | Why synth cannot answer               |
 | ------------------------------------------- | ------------------------------------- |
@@ -100,18 +87,21 @@ Never claim these are tested by `tests/infra/`. They are verified after `make de
 | WAF blocks or allows a request              | evaluated at the edge                 |
 | Cognito custom domain and hosted UI respond | depends on certificate and CloudFront |
 
-## A red test means the expectation is suspect first
+## Red tests, coverage and mutation
 
-Re-derive the expected value from the synthesised template (`cdk.out/` or `template.to_json()` in a
-debugger) before concluding the stack is wrong. **Never relax an assertion, widen a matcher or
-`skip` to make a red test green.**
-
-## A production change repairs the tests it breaks
-
-Adjusting tests broken by a signature or construct change is collateral: fix the call, don't invent
-new scenarios in the same pass. A deleted resource deletes its assertions; a moved one moves them.
-
-## Coverage
-
-Coverage on `infra/` stays at or above `fail_under` in `pyproject.toml`. It is a ratchet: raise it
-when the real figure rises, never lower it to make a build pass.
+- A red test means the expectation is suspect first: re-derive it from the synthesised template (`cdk.out/`
+  or `template.to_json()`). Never relax an assertion, widen a matcher or skip to turn it green. A real defect
+  in the stack stops the work: show the owner the evidence, never change production code to make a test pass.
+- Run the full suite, then only the failing modules in one invocation until green, then the full suite once
+  more.
+- A production change repairs the tests it breaks, as collateral: fix the call, no new scenarios in the same
+  pass. A deleted resource deletes its assertions; a moved one moves them.
+- Coverage stays at or above `fail_under` in `.coveragerc.toml` (a ratchet: raise it, never lower it).
+- Mutation runs through `make mutation` (`MUTANTS='infra.stacks.platform_stack*'` narrows it,
+  `uv run mutmut show <mutant>` shows one), never a bare `mutmut run`: parallel forks share the jsii Node
+  process and report mutants as killed that no test catches.
+- Surviving mutants on changed lines are killed with a test or justified in the PR: an equivalent mutant (a
+  CDK default written explicitly, the construct ID of an imported resource) with why. Survivors already there
+  in a touched module are killed when a test can do it without touching production code, otherwise listed.
+- The tests are done when `make check` is green. The owner then sees each changed item with its test, the
+  suite count before and after, and every survivor kept with why.
