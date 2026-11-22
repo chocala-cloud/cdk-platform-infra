@@ -1,4 +1,4 @@
-# uv reads .python-version; node only runs the CDK CLI (npx aws-cdk@2), same major as CI
 [tools]
 node = "22"
 uv = "latest"
+python = "3.14"

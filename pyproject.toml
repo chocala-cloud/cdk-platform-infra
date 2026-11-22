@@ -2,67 +2,27 @@
 name = "cdk-platform-infra"
 version = "0.1.0"
 description = "Shared platform infrastructure: DNS, certificates, Cognito, WAF"
-requires-python = ">=3.13,<3.14"
-dependencies = [
-  "aws-cdk-lib>=2.200.0,<3",
-  "constructs>=10.4,<11",
-]
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = []
 
 [dependency-groups]
+infra = ["aws-cdk-lib>=2.200.0,<3", "constructs>=10.4,<11"]
 test = ["pytest>=8.3", "pytest-cov>=6.0", "pytest-randomly>=5.0"]
-dev = ["ruff>=0.12", "mypy>=1.16", "pre-commit>=4.2", "mutmut>=3.8", "complexipy>=8.0"]
+dev = [
+    "ruff>=0.12",
+    "mypy>=1.16",
+    "pre-commit>=4.2",
+    "mutmut>=3.8",
+    "complexipy>=8.0",
+    "import-linter[ui]>=2.1",
+]
 
 [tool.uv]
 package = false
-default-groups = ["test", "dev"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
-addopts = "--strict-markers --strict-config --import-mode=importlib -ra"
-markers = ["infra: assertions on synthesised CDK templates"]
-xfail_strict = true
-filterwarnings = ["error"]
+default-groups = ["infra", "test", "dev"]
 
 [tool.mutmut]
 source_paths = ["infra/"]
-also_copy = ["app.py", "cdk.json", "tests/"]
-
-[tool.coverage.run]
-source = ["infra"]
-branch = true
-
-[tool.coverage.report]
-fail_under = 90
-show_missing = true
-
-[tool.ruff]
-line-length = 100
-target-version = "py313"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "C901", "PLR"]
-# Preview only for the rules selected by exact code (PLR1702, nesting depth)
-preview = true
-explicit-preview-rules = true
-extend-select = ["PLR1702"]
-
-[tool.ruff.lint.per-file-ignores]
-# Tests write expected outputs literally, so they pin the contract
-"tests/**" = ["PLR2004"]
-# A factory mirrors its dataclass: one keyword-only parameter per field
-"tests/support/factory/*" = ["PLR0913"]
-
-[tool.ruff.lint.mccabe]
-max-complexity = 10
-
-[tool.ruff.lint.pylint]
-max-nested-blocks = 3
-
-[tool.complexipy]
-paths = ["infra", "app.py"]
-max-complexity-allowed = 15
-
-[tool.mypy]
-python_version = "3.13"
-strict = true
+# mutmut copies pyproject.toml into mutants/ on its own, but not pytest.toml
+also_copy = ["app.py", "cdk.json", "tests/", "pytest.toml"]

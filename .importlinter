@@ -1,0 +1,29 @@
+[importlinter]
+root_packages =
+    infra
+    tests
+include_external_packages = True
+
+[importlinter:contract:config]
+name = Config is plain data
+type = forbidden
+source_modules =
+    infra.config
+forbidden_modules =
+    infra.stacks
+    aws_cdk
+    constructs
+
+[importlinter:contract:stacks]
+name = Stacks are independent: they meet only in app.py
+type = independence
+modules =
+    infra.stacks.*
+
+[importlinter:contract:production]
+name = Production never imports tests
+type = forbidden
+source_modules =
+    infra
+forbidden_modules =
+    tests

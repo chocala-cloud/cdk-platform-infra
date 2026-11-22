@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   checks:
-    name: Format, types, tests, synth
+    name: Format, types, architecture, tests, synth
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,7 +29,8 @@ jobs:
           enable-cache: true
       - run: uv sync --all-groups --locked
       - run: uv run pre-commit run --all-files --show-diff-on-failure
-      - run: uv run mypy infra tests app.py
+      - run: uv run mypy
+      - run: uv run lint-imports
       - run: uv run complexipy
-      - run: uv run pytest --cov
+      - run: make coverage
       - run: npx --yes aws-cdk@2 synth --quiet
