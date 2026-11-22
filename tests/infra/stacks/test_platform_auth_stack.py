@@ -48,10 +48,7 @@ def _synth(config: EnvironmentConfig) -> Template:
 
 
 def _parameters(template: Template) -> dict[str, Any]:
-    return {
-        res["Properties"]["Name"]: res["Properties"]["Value"]
-        for res in template.find_resources("AWS::SSM::Parameter").values()
-    }
+    return {res["Properties"]["Name"]: res["Properties"]["Value"] for res in template.find_resources("AWS::SSM::Parameter").values()}
 
 
 @pytest.fixture
@@ -61,9 +58,7 @@ def dev() -> Template:
 
 @pytest.fixture
 def ses() -> Template:
-    return _synth(
-        create_config(cognito=create_cognito(ses_email_enabled=True, email_otp_enabled=True))
-    )
+    return _synth(create_config(cognito=create_cognito(ses_email_enabled=True, email_otp_enabled=True)))
 
 
 @pytest.fixture
@@ -140,10 +135,7 @@ def test_user_pool_confirms_sign_up_with_a_link(dev: Template) -> None:
                 {
                     "DefaultEmailOption": "CONFIRM_WITH_LINK",
                     "EmailSubjectByLink": "Confirm your Chocala account",
-                    "EmailMessageByLink": (
-                        "Confirm your email to activate your Chocala account: "
-                        "{##Confirm my email##}"
-                    ),
+                    "EmailMessageByLink": ("Confirm your email to activate your Chocala account: {##Confirm my email##}"),
                 }
             )
         },
@@ -175,9 +167,7 @@ def test_user_pool_offers_optional_totp_mfa_and_email_recovery(dev: Template) ->
         {
             "MfaConfiguration": "OPTIONAL",
             "EnabledMfas": ["SOFTWARE_TOKEN_MFA"],
-            "AccountRecoverySetting": {
-                "RecoveryMechanisms": [{"Name": "verified_email", "Priority": 1}]
-            },
+            "AccountRecoverySetting": {"RecoveryMechanisms": [{"Name": "verified_email", "Priority": 1}]},
         },
     )
 
@@ -195,9 +185,7 @@ def test_user_pool_sends_email_with_cognito_and_signs_in_with_password(dev: Temp
         "AWS::Cognito::UserPool",
         {
             "EmailConfiguration": {"EmailSendingAccount": "COGNITO_DEFAULT"},
-            "Policies": Match.object_like(
-                {"SignInPolicy": {"AllowedFirstAuthFactors": ["PASSWORD"]}}
-            ),
+            "Policies": Match.object_like({"SignInPolicy": {"AllowedFirstAuthFactors": ["PASSWORD"]}}),
         },
     )
 
@@ -211,9 +199,7 @@ def test_ses_email_sends_from_the_zone_and_allows_email_otp(ses: Template) -> No
                 "From": "Chocala <no-reply@dev.example.com>",
                 "SourceArn": "arn:aws:ses:eu-west-1:111111111111:identity/dev.example.com",
             },
-            "Policies": Match.object_like(
-                {"SignInPolicy": {"AllowedFirstAuthFactors": ["PASSWORD", "EMAIL_OTP"]}}
-            ),
+            "Policies": Match.object_like({"SignInPolicy": {"AllowedFirstAuthFactors": ["PASSWORD", "EMAIL_OTP"]}}),
         },
     )
 
@@ -247,9 +233,7 @@ def test_email_identity_bounces_through_the_mail_subdomain(dev: Template) -> Non
 
 
 def test_mail_subdomain_has_the_ses_mx_and_spf_records(dev: Template) -> None:
-    records = dev.find_resources(
-        "AWS::Route53::RecordSet", {"Properties": {"Name": "mail.dev.example.com."}}
-    )
+    records = dev.find_resources("AWS::Route53::RecordSet", {"Properties": {"Name": "mail.dev.example.com."}})
 
     assert [record["Properties"] for record in records.values()] == [
         {
@@ -270,9 +254,7 @@ def test_mail_subdomain_has_the_ses_mx_and_spf_records(dev: Template) -> None:
 
 
 def test_zone_publishes_a_quarantine_dmarc_policy(dev: Template) -> None:
-    records = dev.find_resources(
-        "AWS::Route53::RecordSet", {"Properties": {"Name": "_dmarc.dev.example.com."}}
-    )
+    records = dev.find_resources("AWS::Route53::RecordSet", {"Properties": {"Name": "_dmarc.dev.example.com."}})
 
     assert [record["Properties"] for record in records.values()] == [
         {
@@ -295,9 +277,7 @@ def test_user_notification_log_group_is_vended_unencrypted_and_kept_three_months
             "UpdateReplacePolicy": "Retain",
             "Properties": Match.object_like(
                 {
-                    "LogGroupName": (
-                        "/aws/vendedlogs/cognito/chocala-development/user-notification"
-                    ),
+                    "LogGroupName": ("/aws/vendedlogs/cognito/chocala-development/user-notification"),
                     "RetentionInDays": 90,
                     # Cognito cannot deliver logs to a KMS-encrypted log group
                     "KmsKeyId": Match.absent(),
@@ -338,9 +318,7 @@ def test_user_pool_delivers_its_email_errors_to_the_log_group(dev: Template) -> 
 def test_exposes_the_user_notification_log_group_to_the_dashboard() -> None:
     stack = _build(create_config())
 
-    assert stack.resolve(stack.user_notification_log_group.log_group_name) == {
-        "Ref": USER_NOTIFICATION_LOG_GROUP
-    }
+    assert stack.resolve(stack.user_notification_log_group.log_group_name) == {"Ref": USER_NOTIFICATION_LOG_GROUP}
 
 
 def test_prefix_domain_uses_managed_login(dev: Template) -> None:
@@ -400,9 +378,7 @@ def test_custom_domain_has_an_alias_record_in_the_zone(custom: Template) -> None
         {
             "AliasTarget": {
                 "DNSName": {"Fn::GetAtt": [CUSTOM_DOMAIN, "CloudFrontDistribution"]},
-                "HostedZoneId": {
-                    "Fn::FindInMap": [cloudfront_zone_map, {"Ref": "AWS::Partition"}, "zoneId"]
-                },
+                "HostedZoneId": {"Fn::FindInMap": [cloudfront_zone_map, {"Ref": "AWS::Partition"}, "zoneId"]},
             },
             "HostedZoneId": TEST_ZONE_ID,
             "Name": "auth.dev.example.com.",
@@ -416,24 +392,18 @@ def test_custom_domain_has_an_alias_record_in_the_zone(custom: Template) -> None
 def test_publishes_the_cognito_contract(dev: Template) -> None:
     assert _parameters(dev) == {
         "/avila-labs/development/cdk-platform-infra/cognito/user-pool-id": {"Ref": USER_POOL},
-        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-arn": {
-            "Fn::GetAtt": [USER_POOL, "Arn"]
-        },
+        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-arn": {"Fn::GetAtt": [USER_POOL, "Arn"]},
         "/avila-labs/development/cdk-platform-infra/cognito/issuer-url": {
             "Fn::Join": ["", ["https://cognito-idp.eu-west-1.amazonaws.com/", {"Ref": USER_POOL}]]
         },
-        "/avila-labs/development/cdk-platform-infra/cognito/domain": (
-            "example-development.auth.eu-west-1.amazoncognito.com"
-        ),
+        "/avila-labs/development/cdk-platform-infra/cognito/domain": ("example-development.auth.eu-west-1.amazoncognito.com"),
     }
 
 
 def test_custom_domain_publishes_itself_as_the_cognito_domain(custom: Template) -> None:
     assert _parameters(custom) == {
         "/avila-labs/development/cdk-platform-infra/cognito/user-pool-id": {"Ref": USER_POOL},
-        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-arn": {
-            "Fn::GetAtt": [USER_POOL, "Arn"]
-        },
+        "/avila-labs/development/cdk-platform-infra/cognito/user-pool-arn": {"Fn::GetAtt": [USER_POOL, "Arn"]},
         "/avila-labs/development/cdk-platform-infra/cognito/issuer-url": {
             "Fn::Join": ["", ["https://cognito-idp.eu-west-1.amazonaws.com/", {"Ref": USER_POOL}]]
         },

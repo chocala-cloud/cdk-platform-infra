@@ -1,15 +1,11 @@
 # cdk-platform-infra
 
-Shared platform infrastructure for chocala.cloud (DNS, certificates, Cognito, WAF), written with the
-AWS CDK in Python. Other repos will consume it only through SSM Parameter Store.
-
-Status: project base only — tooling and an empty `CdkPlatformInfraStack`. The infrastructure is built
-step by step following the local guide in `docs/feature/platform-infra-foundation/` (`docs/` is not
-versioned).
+Shared platform infrastructure for chocala.cloud (DNS, certificates, Cognito with its SES email, WAF, the
+event bus), written with the AWS CDK in Python. Other repos consume it only through SSM Parameter Store.
 
 ## Setup
 
-Tooling comes from `mise.toml` (uv, and node for the CDK CLI):
+Tooling comes from `mise.toml` (Python, uv, and node for the CDK CLI):
 
 ```bash
 mise install
@@ -22,8 +18,10 @@ worktree and pinned to the venv that installed it.
 ## Commands
 
 ```bash
-make check          # format check, mypy --strict, tests with coverage, synth
+make check          # format check, mypy --strict, architecture, complexity, coverage, synth
 make test
+make lint-arch      # import-linter contracts
+make coverage       # tests with the coverage floor
 make synth          # no AWS access needed
 make diff-dev       # profile avila-labs-dev
 make deploy-dev

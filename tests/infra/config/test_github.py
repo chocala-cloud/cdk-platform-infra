@@ -14,9 +14,7 @@ def test_github_is_immutable() -> None:
         github.deploy_ref = "refs/heads/other"  # type: ignore[misc]  # asserting frozen
 
 
-@pytest.mark.parametrize(
-    "deploy_ref", ["refs/heads/main", "refs/tags/v*"], ids=["branch", "tag-pattern"]
-)
+@pytest.mark.parametrize("deploy_ref", ["refs/heads/main", "refs/tags/v*"], ids=["branch", "tag-pattern"])
 def test_github_accepts_branch_and_tag_refs(deploy_ref: str) -> None:
     assert create_github(deploy_ref=deploy_ref).deploy_ref == deploy_ref
 
@@ -44,9 +42,7 @@ def test_github_keeps_a_numeric_actor_id() -> None:
     assert github.deploy_actor_id == "1234567"
 
 
-@pytest.mark.parametrize(
-    "deploy_actor_id", ["Zewenaco", "", "12a4"], ids=["login", "empty", "mixed"]
-)
+@pytest.mark.parametrize("deploy_actor_id", ["Zewenaco", "", "12a4"], ids=["login", "empty", "mixed"])
 def test_github_rejects_an_actor_id_that_is_not_numeric(deploy_actor_id: str) -> None:
     with pytest.raises(
         ValueError,

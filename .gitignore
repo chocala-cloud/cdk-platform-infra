@@ -21,3 +21,4 @@ htmlcov/
 .pytest_cache/
 mutants/
 .envrc.local
+.vscode/

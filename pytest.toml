@@ -1,0 +1,9 @@
+[pytest]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--strict-markers", "--strict-config", "--import-mode=importlib", "-ra"]
+markers = [
+  "infra: assertions on synthesised CDK templates",
+]
+xfail_strict = true
+filterwarnings = ["error"]

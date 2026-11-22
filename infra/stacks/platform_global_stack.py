@@ -57,9 +57,7 @@ class PlatformGlobalStack(Stack):
             removal_policy=RemovalPolicy.RETAIN,
         )
 
-        self._create_waf_amplify(
-            environment_config=environment_config, origin_verify_secret=origin_verify_secret
-        )
+        self._create_waf_amplify(environment_config=environment_config, origin_verify_secret=origin_verify_secret)
 
         Tags.of(self).add("Project", "cdk-platform-infra")
         Tags.of(self).add("Environment", environment_config.env)
@@ -110,11 +108,7 @@ class PlatformGlobalStack(Stack):
                                 ),
                                 positional_constraint="STARTS_WITH",
                                 search_string="x-amzn-waf-",
-                                text_transformations=[
-                                    CfnWebACL.TextTransformationProperty(
-                                        priority=0, type="LOWERCASE"
-                                    )
-                                ],
+                                text_transformations=[CfnWebACL.TextTransformationProperty(priority=0, type="LOWERCASE")],
                             )
                         ),
                         visibility_config=CfnWebACL.VisibilityConfigProperty(
@@ -159,14 +153,10 @@ class PlatformGlobalStack(Stack):
                             or_statement=CfnWebACL.OrStatementProperty(
                                 statements=[
                                     CfnWebACL.StatementProperty(
-                                        ip_set_reference_statement=CfnWebACL.IPSetReferenceStatementProperty(
-                                            arn=blocked_ipv4.attr_arn
-                                        )
+                                        ip_set_reference_statement=CfnWebACL.IPSetReferenceStatementProperty(arn=blocked_ipv4.attr_arn)
                                     ),
                                     CfnWebACL.StatementProperty(
-                                        ip_set_reference_statement=CfnWebACL.IPSetReferenceStatementProperty(
-                                            arn=blocked_ipv6.attr_arn
-                                        )
+                                        ip_set_reference_statement=CfnWebACL.IPSetReferenceStatementProperty(arn=blocked_ipv6.attr_arn)
                                     ),
                                 ]
                             )

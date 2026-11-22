@@ -65,9 +65,7 @@ class PlatformAuthStack(Stack):
             user_verification=cognito.UserVerificationConfig(
                 email_style=cognito.VerificationEmailStyle.LINK,
                 email_subject="Confirm your Chocala account",
-                email_body=(
-                    "Confirm your email to activate your Chocala account: {##Confirm my email##}"
-                ),
+                email_body=("Confirm your email to activate your Chocala account: {##Confirm my email##}"),
             ),
             email=(
                 cognito.UserPoolEmail.with_ses(
@@ -87,9 +85,7 @@ class PlatformAuthStack(Stack):
                 )
             ),
             auto_verify=cognito.AutoVerifiedAttrs(email=True),
-            standard_attributes=cognito.StandardAttributes(
-                email=cognito.StandardAttribute(required=True, mutable=True)
-            ),
+            standard_attributes=cognito.StandardAttributes(email=cognito.StandardAttribute(required=True, mutable=True)),
             password_policy=cognito.PasswordPolicy(
                 min_length=12,
                 require_lowercase=True,
@@ -108,15 +104,11 @@ class PlatformAuthStack(Stack):
             self,
             "PrefixDomain",
             user_pool=cognito_user_pool,
-            cognito_domain=cognito.CognitoDomainOptions(
-                domain_prefix=environment_config.cognito.prefix_domain
-            ),
+            cognito_domain=cognito.CognitoDomainOptions(domain_prefix=environment_config.cognito.prefix_domain),
             managed_login_version=cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
         )
 
-        cognito_domain = (
-            f"{environment_config.cognito.prefix_domain}.auth.{self.region}.amazoncognito.com"
-        )
+        cognito_domain = f"{environment_config.cognito.prefix_domain}.auth.{self.region}.amazoncognito.com"
 
         if environment_config.cognito.custom_domain_enabled:
             custom_domain_name = f"{_AUTH_SUBDOMAIN}.{zone_name}"
@@ -124,9 +116,7 @@ class PlatformAuthStack(Stack):
                 self,
                 "CustomDomain",
                 user_pool=cognito_user_pool,
-                custom_domain=cognito.CustomDomainOptions(
-                    domain_name=custom_domain_name, certificate=certificate
-                ),
+                custom_domain=cognito.CustomDomainOptions(domain_name=custom_domain_name, certificate=certificate),
                 managed_login_version=cognito.ManagedLoginVersion.NEWER_MANAGED_LOGIN,
             )
             route53.ARecord(

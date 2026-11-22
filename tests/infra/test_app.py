@@ -10,10 +10,7 @@ def test_app_creates_every_stack_for_every_environment() -> None:
     app = build_app()
     stacks = [child for child in app.node.children if isinstance(child, Stack)]
 
-    assert sorted(
-        (stack.stack_name, stack.account, stack.region, stack.termination_protection)
-        for stack in stacks
-    ) == [
+    assert sorted((stack.stack_name, stack.account, stack.region, stack.termination_protection) for stack in stacks) == [
         ("GithubAccessPlatform-development", "068889454979", "eu-west-1", False),
         ("GithubAccessPlatform-production", "792289066708", "eu-west-1", True),
         ("Platform-development", "068889454979", "eu-west-1", False),
