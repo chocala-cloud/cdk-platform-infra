@@ -51,9 +51,9 @@ def test_cognito_custom_domain_is_enabled_everywhere() -> None:
         assert config.cognito.custom_domain_enabled is True
 
 
-def test_ses_sends_dev_email_and_waits_for_production_access_in_prod() -> None:
-    assert environments["DEVELOPMENT"].cognito.ses_email_enabled is True
-    assert environments["PRODUCTION"].cognito.ses_email_enabled is False
+def test_cognito_sends_email_through_ses_everywhere() -> None:
+    for config in environments.values():
+        assert config.cognito.ses_email_enabled is True
 
 
 def test_github_deploys_main_in_dev_and_owner_tags_in_prod() -> None:

@@ -46,7 +46,7 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
         ),
         cognito=CognitoConfig(
             prefix_domain="chocala-production",
-            ses_email_enabled=False,
+            ses_email_enabled=True,
             email_otp_enabled=False,
             custom_domain_enabled=True,
         ),
