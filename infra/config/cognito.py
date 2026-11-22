@@ -16,19 +16,10 @@ class CognitoConfig:
 
     def __post_init__(self) -> None:
         if len(self.prefix_domain) > COGNITO_PREFIX_MAX_LENGTH:
-            raise ValueError(
-                f"Cognito prefix domain {self.prefix_domain!r} is longer than "
-                f"{COGNITO_PREFIX_MAX_LENGTH} characters"
-            )
+            raise ValueError(f"Cognito prefix domain {self.prefix_domain!r} is longer than {COGNITO_PREFIX_MAX_LENGTH} characters")
         if not _EXPRESSION_LABEL.fullmatch(self.prefix_domain):
-            raise ValueError(
-                f"Cognito prefix domain {self.prefix_domain!r} is not a lowercase DNS label"
-            )
+            raise ValueError(f"Cognito prefix domain {self.prefix_domain!r} is not a lowercase DNS label")
         if any(word in self.prefix_domain for word in _COGNITO_RESERVED_WORDS):
-            raise ValueError(
-                f"Cognito prefix domain {self.prefix_domain!r} contains aws, amazon or cognito"
-            )
+            raise ValueError(f"Cognito prefix domain {self.prefix_domain!r} contains aws, amazon or cognito")
         if self.email_otp_enabled and not self.ses_email_enabled:
-            raise ValueError(
-                "email_otp_enabled needs ses_email_enabled: Cognito sends OTP only through SES"
-            )
+            raise ValueError("email_otp_enabled needs ses_email_enabled: Cognito sends OTP only through SES")

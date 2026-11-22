@@ -38,10 +38,7 @@ def _rules(template: Template) -> dict[str, Mapping[str, Any]]:
 
 
 def _ip_set_ids(template: Template) -> dict[str, str]:
-    return {
-        res["Properties"]["Name"]: logical_id
-        for logical_id, res in template.find_resources("AWS::WAFv2::IPSet").items()
-    }
+    return {res["Properties"]["Name"]: logical_id for logical_id, res in template.find_resources("AWS::WAFv2::IPSet").items()}
 
 
 @pytest.fixture
@@ -77,11 +74,7 @@ def waf_template() -> Template:
 
 @pytest.fixture
 def plain_waf_template() -> Template:
-    return _synth(
-        create_config(
-            waf=create_waf(enabled=True, origin_verify="off", rate_limit=500, rate_window_sec=600)
-        )
-    )
+    return _synth(create_config(waf=create_waf(enabled=True, origin_verify="off", rate_limit=500, rate_window_sec=600)))
 
 
 def _only_logical_id(template: Template, resource_type: str) -> str:
@@ -107,9 +100,7 @@ def test_wildcard_certificate_covers_zone_and_apex(template: Template) -> None:
             "SubjectAlternativeNames": ["dev.example.com"],
             "ValidationMethod": "DNS",
             # CDK drops the wildcard entry: it shares the apex validation record
-            "DomainValidationOptions": [
-                {"DomainName": "dev.example.com", "HostedZoneId": TEST_ZONE_ID}
-            ],
+            "DomainValidationOptions": [{"DomainName": "dev.example.com", "HostedZoneId": TEST_ZONE_ID}],
         },
     )
 
@@ -166,9 +157,7 @@ def test_origin_secret_is_generated_replicated_and_retained(template: Template) 
             "Properties": Match.object_like(
                 {
                     "Name": "avila-labs/development/cdk-platform-infra/waf/origin-verify",
-                    "Description": (
-                        "Value of the x-amzn-waf-origin-verify header added by the Amplify web ACL"
-                    ),
+                    "Description": ("Value of the x-amzn-waf-origin-verify header added by the Amplify web ACL"),
                     "GenerateSecretString": {"PasswordLength": 64, "ExcludePunctuation": True},
                     "ReplicaRegions": [{"Region": "eu-west-1"}],
                 }
@@ -192,9 +181,7 @@ def test_origin_secret_value_is_never_in_the_template(template: Template) -> Non
 def test_disabled_waf_creates_no_web_acl_and_publishes_no_arn(template: Template) -> None:
     template.resource_count_is("AWS::WAFv2::WebACL", 0)
     template.resource_count_is("AWS::WAFv2::IPSet", 0)
-    names = [
-        res["Properties"]["Name"] for res in template.find_resources("AWS::SSM::Parameter").values()
-    ]
+    names = [res["Properties"]["Name"] for res in template.find_resources("AWS::SSM::Parameter").values()]
     assert names == ["/avila-labs/development/cdk-platform-infra/acm/wildcard-certificate-arn"]
 
 
@@ -275,9 +262,7 @@ def test_spoofed_waf_headers_are_blocked_by_name(waf_template: Template) -> None
 def test_origin_verify_off_adds_neither_header_nor_spoof_rule(
     plain_waf_template: Template,
 ) -> None:
-    plain_waf_template.has_resource_properties(
-        "AWS::WAFv2::WebACL", {"DefaultAction": {"Allow": {}}}
-    )
+    plain_waf_template.has_resource_properties("AWS::WAFv2::WebACL", {"DefaultAction": {"Allow": {}}})
     priorities = {name: rule["Priority"] for name, rule in _rules(plain_waf_template).items()}
     assert "BlockSpoofedWafHeaders" not in priorities
     # the other rules keep their priorities
@@ -341,9 +326,7 @@ def test_managed_groups_keep_their_own_actions(waf_template: Template) -> None:
 def test_common_rule_set_only_counts_body_size(waf_template: Template) -> None:
     rules = _rules(waf_template)
     common = rules["AWSManagedRulesCommonRuleSet"]["Statement"]["ManagedRuleGroupStatement"]
-    assert common["RuleActionOverrides"] == [
-        {"Name": "SizeRestrictions_BODY", "ActionToUse": {"Count": {}}}
-    ]
+    assert common["RuleActionOverrides"] == [{"Name": "SizeRestrictions_BODY", "ActionToUse": {"Count": {}}}]
     for group in MANAGED_GROUPS[:2]:
         assert "RuleActionOverrides" not in rules[group]["Statement"]["ManagedRuleGroupStatement"]
 

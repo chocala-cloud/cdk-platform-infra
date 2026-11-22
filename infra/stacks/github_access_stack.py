@@ -29,10 +29,7 @@ class GithubAccessStack(Stack):
         # repo:avila-labs-dev/cdk-platform-infra form never matches a token
         subject_prefix = "repo:avila-labs-dev@328672814/cdk-platform-infra@1385795587"
         bootstrap_role_prefix = f"arn:aws:iam::{self.account}:role/cdk-hnb659fds"
-        platform_stacks_arn = (
-            f"arn:aws:cloudformation:*:{self.account}"
-            f":stack/Platform*-{environment_config.env_slug}/*"
-        )
+        platform_stacks_arn = f"arn:aws:cloudformation:*:{self.account}:stack/Platform*-{environment_config.env_slug}/*"
 
         github_provider = OidcProviderNative.from_oidc_provider_arn(
             self,
@@ -53,9 +50,7 @@ class GithubAccessStack(Stack):
                 conditions={
                     "StringEquals": deploy_claims,
                     "StringLike": {
-                        "token.actions.githubusercontent.com:sub": (
-                            f"{subject_prefix}:ref:{github.deploy_ref}"
-                        ),
+                        "token.actions.githubusercontent.com:sub": (f"{subject_prefix}:ref:{github.deploy_ref}"),
                     },
                 },
             ),

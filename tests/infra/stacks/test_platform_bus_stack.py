@@ -30,10 +30,7 @@ def _event_bus(template: Template) -> Mapping[str, Any]:
 
 
 def _parameters(template: Template) -> dict[str, Any]:
-    return {
-        res["Properties"]["Name"]: res["Properties"]["Value"]
-        for res in template.find_resources("AWS::SSM::Parameter").values()
-    }
+    return {res["Properties"]["Name"]: res["Properties"]["Value"] for res in template.find_resources("AWS::SSM::Parameter").values()}
 
 
 @pytest.fixture
@@ -43,9 +40,7 @@ def dev() -> Template:
 
 def test_event_bus_is_named_after_the_environment(dev: Template) -> None:
     dev.resource_count_is("AWS::Events::EventBus", 1)
-    dev.has_resource_properties(
-        "AWS::Events::EventBus", {"Name": "chocala-web-event-bus-development"}
-    )
+    dev.has_resource_properties("AWS::Events::EventBus", {"Name": "chocala-web-event-bus-development"})
 
 
 def test_event_bus_uses_the_aws_owned_key(dev: Template) -> None:
@@ -65,9 +60,7 @@ def test_event_bus_is_deleted_with_its_stack(dev: Template) -> None:
 
 def test_publishes_the_ssm_contract(dev: Template) -> None:
     assert _parameters(dev) == {
-        "/avila-labs/development/cdk-platform-infra/events/bus-arn": {
-            "Fn::GetAtt": ["ChocalaEventBus9F1D3FA0", "Arn"]
-        },
+        "/avila-labs/development/cdk-platform-infra/events/bus-arn": {"Fn::GetAtt": ["ChocalaEventBus9F1D3FA0", "Arn"]},
     }
 
 

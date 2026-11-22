@@ -49,10 +49,7 @@ def _trust(template: Template, role_name: str) -> Mapping[str, Any]:
 
 
 def _policies(template: Template, role_name: str) -> dict[str, Any]:
-    return {
-        policy["PolicyName"]: policy["PolicyDocument"]["Statement"]
-        for policy in _role(template, role_name)["Policies"]
-    }
+    return {policy["PolicyName"]: policy["PolicyDocument"]["Statement"] for policy in _role(template, role_name)["Policies"]}
 
 
 def _as_list(value: str | list[str]) -> list[str]:
@@ -144,14 +141,10 @@ def test_diff_role_only_reads_platform_stacks(dev: Template) -> None:
 def test_diff_role_reads_only_its_environment_stacks(prod: Template) -> None:
     statements = _policies(prod, "github-diff-cdk-platform-infra")["ReadPlatformStacks"]
 
-    assert [statement["Resource"] for statement in statements] == [
-        "arn:aws:cloudformation:*:111111111111:stack/Platform*-production/*"
-    ]
+    assert [statement["Resource"] for statement in statements] == ["arn:aws:cloudformation:*:111111111111:stack/Platform*-production/*"]
 
 
-@pytest.mark.parametrize(
-    "role_name", ["github-deploy-cdk-platform-infra", "github-diff-cdk-platform-infra"]
-)
+@pytest.mark.parametrize("role_name", ["github-deploy-cdk-platform-infra", "github-diff-cdk-platform-infra"])
 def test_roles_hold_only_their_inline_policies(dev: Template, role_name: str) -> None:
     # A managed policy or a permissions boundary would add a key here
     assert set(_role(dev, role_name)) == {

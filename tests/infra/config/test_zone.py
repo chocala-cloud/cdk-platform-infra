@@ -28,9 +28,7 @@ def test_zone_keeps_its_values() -> None:
     assert zone.zone_name == TEST_ZONE_NAME
 
 
-@pytest.mark.parametrize(
-    "zone_id", ["", "PLACEHOLDER", "z0lowercase", "/hostedzone/Z0TESTZONE00001"]
-)
+@pytest.mark.parametrize("zone_id", ["", "PLACEHOLDER", "z0lowercase", "/hostedzone/Z0TESTZONE00001"])
 def test_zone_rejects_invalid_ids(zone_id: str) -> None:
     with pytest.raises(ValueError, match="hosted zone id"):
         create_zone(zone_id=zone_id)

@@ -45,9 +45,7 @@ def test_waf_accepts_every_aws_rate_window(window: int) -> None:
     ],
     ids=["no-prefix", "host-bits", "ipv6-as-ipv4", "ipv4-as-ipv6", "not-an-address"],
 )
-def test_waf_rejects_invalid_cidrs(
-    ipv4: tuple[str, ...], ipv6: tuple[str, ...], message: str
-) -> None:
+def test_waf_rejects_invalid_cidrs(ipv4: tuple[str, ...], ipv6: tuple[str, ...], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         create_waf(enabled=True, blocked_ipv4=ipv4, blocked_ipv6=ipv6)
 

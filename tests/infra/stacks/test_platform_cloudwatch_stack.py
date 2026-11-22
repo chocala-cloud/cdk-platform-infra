@@ -17,9 +17,7 @@ from tests.support.factory.config import TEST_ACCOUNT, create_config
 pytestmark = pytest.mark.infra
 
 DASHBOARD = "EmailDashboard8261601C"
-USER_NOTIFICATION_LOG_GROUP = (
-    "<PlatformAuth-development:eu-west-1:PublishOutputRefUserNotificationLogGroupA8990D6D30C3F9CC>"
-)
+USER_NOTIFICATION_LOG_GROUP = "<PlatformAuth-development:eu-west-1:PublishOutputRefUserNotificationLogGroupA8990D6D30C3F9CC>"
 
 
 def _synth(config: EnvironmentConfig) -> Template:
@@ -109,15 +107,11 @@ def test_owns_only_the_dashboard(dev: Template) -> None:
 
 
 def test_dashboard_is_named_after_its_environment(dev: Template) -> None:
-    dev.has_resource_properties(
-        "AWS::CloudWatch::Dashboard", {"DashboardName": "platform-email-development"}
-    )
+    dev.has_resource_properties("AWS::CloudWatch::Dashboard", {"DashboardName": "platform-email-development"})
 
 
 def test_production_dashboard_has_its_own_name(prod: Template) -> None:
-    prod.has_resource_properties(
-        "AWS::CloudWatch::Dashboard", {"DashboardName": "platform-email-production"}
-    )
+    prod.has_resource_properties("AWS::CloudWatch::Dashboard", {"DashboardName": "platform-email-production"})
 
 
 def test_dashboard_adapts_the_period_to_the_time_range(dev: Template) -> None:
@@ -132,9 +126,7 @@ def test_dashboard_draws_ses_volume_reputation_and_cognito_email_errors(dev: Tem
         _build_graph("Sends", 0, 1, 6, ["AWS/SES", "Send", {"period": 60, "stat": "Sum"}]),
         _build_graph("Deliveries", 6, 1, 6, ["AWS/SES", "Delivery", {"period": 60, "stat": "Sum"}]),
         _build_graph("Bounces", 12, 1, 6, ["AWS/SES", "Bounce", {"period": 60, "stat": "Sum"}]),
-        _build_graph(
-            "Complaints", 18, 1, 6, ["AWS/SES", "Complaint", {"period": 60, "stat": "Sum"}]
-        ),
+        _build_graph("Complaints", 18, 1, 6, ["AWS/SES", "Complaint", {"period": 60, "stat": "Sum"}]),
         _build_graph("Rejects", 0, 7, 8, ["AWS/SES", "Reject", {"period": 60, "stat": "Sum"}]),
         {
             "type": "metric",
@@ -146,9 +138,7 @@ def test_dashboard_draws_ses_volume_reputation_and_cognito_email_errors(dev: Tem
                 "view": "timeSeries",
                 "title": "Bounce rate",
                 "region": "<region>",
-                "metrics": [
-                    ["AWS/SES", "Reputation.BounceRate", {"period": 60, "stat": "Maximum"}]
-                ],
+                "metrics": [["AWS/SES", "Reputation.BounceRate", {"period": 60, "stat": "Maximum"}]],
                 "annotations": {"horizontal": [{"value": 0.05, "label": "5%", "yAxis": "left"}]},
                 "yAxis": {},
             },
@@ -163,9 +153,7 @@ def test_dashboard_draws_ses_volume_reputation_and_cognito_email_errors(dev: Tem
                 "view": "timeSeries",
                 "title": "Complaint rate",
                 "region": "<region>",
-                "metrics": [
-                    ["AWS/SES", "Reputation.ComplaintRate", {"period": 60, "stat": "Maximum"}]
-                ],
+                "metrics": [["AWS/SES", "Reputation.ComplaintRate", {"period": 60, "stat": "Maximum"}]],
                 "annotations": {"horizontal": [{"value": 0.001, "label": "0.1%", "yAxis": "left"}]},
                 "yAxis": {},
             },
@@ -181,11 +169,7 @@ def test_dashboard_draws_ses_volume_reputation_and_cognito_email_errors(dev: Tem
                 "view": "table",
                 "title": "Email delivery errors",
                 "region": "<region>",
-                "query": (
-                    f"SOURCE '{USER_NOTIFICATION_LOG_GROUP}' | fields @timestamp, @message\n"
-                    "| sort @timestamp desc\n"
-                    "| limit 50"
-                ),
+                "query": (f"SOURCE '{USER_NOTIFICATION_LOG_GROUP}' | fields @timestamp, @message\n| sort @timestamp desc\n| limit 50"),
             },
         },
     ]

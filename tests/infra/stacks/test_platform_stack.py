@@ -32,10 +32,7 @@ def _synth(config: EnvironmentConfig) -> Template:
 
 
 def _parameters(template: Template) -> dict[str, Any]:
-    return {
-        res["Properties"]["Name"]: res["Properties"]["Value"]
-        for res in template.find_resources("AWS::SSM::Parameter").values()
-    }
+    return {res["Properties"]["Name"]: res["Properties"]["Value"] for res in template.find_resources("AWS::SSM::Parameter").values()}
 
 
 @pytest.fixture
@@ -80,9 +77,7 @@ def test_publishes_the_ssm_contract(dev: Template) -> None:
     assert _parameters(dev) == {
         "/avila-labs/development/cdk-platform-infra/dns/zone-id": TEST_ZONE_ID,
         "/avila-labs/development/cdk-platform-infra/dns/zone-name": "dev.example.com",
-        "/avila-labs/development/cdk-platform-infra/waf/origin-verify-secret-name": (
-            "avila-labs/development/cdk-platform-infra/waf/origin-verify"
-        ),
+        "/avila-labs/development/cdk-platform-infra/waf/origin-verify-secret-name": ("avila-labs/development/cdk-platform-infra/waf/origin-verify"),
         "/avila-labs/development/cdk-platform-infra/waf/origin-verify-mode": "off",
     }
 
@@ -90,20 +85,14 @@ def test_publishes_the_ssm_contract(dev: Template) -> None:
 def test_publishes_the_origin_verify_mode_from_the_config() -> None:
     template = _synth(create_config(waf=create_waf(enabled=True, origin_verify="enforce")))
 
-    mode = _parameters(template)[
-        "/avila-labs/development/cdk-platform-infra/waf/origin-verify-mode"
-    ]
+    mode = _parameters(template)["/avila-labs/development/cdk-platform-infra/waf/origin-verify-mode"]
     assert mode == "enforce"
 
 
 def test_resources_are_tagged(dev: Template) -> None:
     dev.has_resource_properties(
         "AWS::SSM::Parameter",
-        {
-            "Tags": Match.object_like(
-                {"Environment": "DEVELOPMENT", "ManagedBy": "cdk", "Project": "cdk-platform-infra"}
-            )
-        },
+        {"Tags": Match.object_like({"Environment": "DEVELOPMENT", "ManagedBy": "cdk", "Project": "cdk-platform-infra"})},
     )
 
 
