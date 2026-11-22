@@ -1,6 +1,6 @@
 from typing import Any
 
-from aws_cdk import RemovalPolicy, Stack, Tags
+from aws_cdk import ArnFormat, RemovalPolicy, Stack, Tags
 from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cognito as cognito
 from aws_cdk import aws_logs as logs
@@ -154,7 +154,13 @@ class PlatformAuthStack(Stack):
                     event_source="userNotification",
                     log_level="ERROR",
                     cloud_watch_logs_configuration=cognito.CfnLogDeliveryConfiguration.CloudWatchLogsConfigurationProperty(
-                        log_group_arn=self.user_notification_log_group.log_group_arn
+                        # Cognito rejects the ":*" suffix that log_group_arn carries
+                        log_group_arn=self.format_arn(
+                            service="logs",
+                            resource="log-group",
+                            resource_name=self.user_notification_log_group.log_group_name,
+                            arn_format=ArnFormat.COLON_RESOURCE_NAME,
+                        )
                     ),
                 )
             ],

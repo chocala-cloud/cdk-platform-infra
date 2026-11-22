@@ -314,8 +314,17 @@ def test_user_pool_delivers_its_email_errors_to_the_log_group(dev: Template) -> 
         {
             "LogConfigurations": [
                 {
+                    # The log group ARN without the ":*" suffix: Cognito rejects it
                     "CloudWatchLogsConfiguration": {
-                        "LogGroupArn": {"Fn::GetAtt": [USER_NOTIFICATION_LOG_GROUP, "Arn"]}
+                        "LogGroupArn": {
+                            "Fn::Join": [
+                                "",
+                                [
+                                    "arn:aws:logs:eu-west-1:111111111111:log-group:",
+                                    {"Ref": USER_NOTIFICATION_LOG_GROUP},
+                                ],
+                            ]
+                        }
                     },
                     "EventSource": "userNotification",
                     "LogLevel": "ERROR",
