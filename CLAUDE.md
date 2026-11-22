@@ -34,6 +34,7 @@ infra/
     ├── platform_stack.py         # Platform-<env>, the environment's region
     ├── platform_auth_stack.py    # PlatformAuth-<env>, the environment's region (Cognito, SES)
     ├── platform_bus_stack.py     # PlatformBus-<env>, the environment's region (event bus)
+    ├── platform_cloudwatch_stack.py  # PlatformCloudWatch-<env>, the environment's region (dashboards)
     ├── platform_global_stack.py  # PlatformGlobal-<env>, us-east-1 (CloudFront scope)
     └── github_access_stack.py    # GithubAccessPlatform-<env>: Actions OIDC roles, deployed locally only
 tests/

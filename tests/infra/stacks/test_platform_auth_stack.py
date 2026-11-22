@@ -21,9 +21,10 @@ pytestmark = pytest.mark.infra
 USER_POOL = "ChocalaWebUserPool1E1F5885"
 EMAIL_IDENTITY = "EmailIdentity7187767D"
 CUSTOM_DOMAIN = "CustomDomain21DD44B6"
+USER_NOTIFICATION_LOG_GROUP = "UserNotificationLogGroupA8990D6D"
 
 
-def _synth(config: EnvironmentConfig) -> Template:
+def _build(config: EnvironmentConfig) -> PlatformAuthStack:
     app = create_app()
     global_stack = PlatformGlobalStack(
         app,
@@ -32,7 +33,7 @@ def _synth(config: EnvironmentConfig) -> Template:
         env=Environment(account=TEST_ACCOUNT, region=GLOBAL_REGION),
         cross_region_references=True,
     )
-    stack = PlatformAuthStack(
+    return PlatformAuthStack(
         app,
         f"PlatformAuth-{config.env_slug}",
         environment_config=config,
@@ -40,7 +41,10 @@ def _synth(config: EnvironmentConfig) -> Template:
         env=Environment(account=TEST_ACCOUNT, region=config.region),
         cross_region_references=True,
     )
-    return Template.from_stack(stack)
+
+
+def _synth(config: EnvironmentConfig) -> Template:
+    return Template.from_stack(_build(config))
 
 
 def _parameters(template: Template) -> dict[str, Any]:
@@ -71,8 +75,10 @@ def test_stack_owns_its_resources(dev: Template) -> None:
     dev.resource_count_is("AWS::Cognito::UserPool", 1)
     dev.resource_count_is("AWS::Cognito::UserPoolDomain", 1)
     dev.resource_count_is("AWS::SES::EmailIdentity", 1)
-    dev.resource_count_is("AWS::Route53::RecordSet", 3)
+    dev.resource_count_is("AWS::Route53::RecordSet", 6)
     dev.resource_count_is("AWS::SSM::Parameter", 4)
+    dev.resource_count_is("AWS::Logs::LogGroup", 1)
+    dev.resource_count_is("AWS::Cognito::LogDeliveryConfiguration", 1)
 
 
 def test_zone_is_imported_not_created(dev: Template) -> None:
@@ -217,7 +223,7 @@ def test_email_identity_is_the_zone(dev: Template) -> None:
 
 
 def test_email_identity_writes_its_dkim_records_in_the_zone(dev: Template) -> None:
-    records = dev.find_resources("AWS::Route53::RecordSet")
+    records = dev.find_resources("AWS::Route53::RecordSet", {"Properties": {"Type": "CNAME"}})
     assert records, "no DKIM record in the template"
 
     for index, record in enumerate(records.values(), start=1):
@@ -228,6 +234,113 @@ def test_email_identity_writes_its_dkim_records_in_the_zone(dev: Template) -> No
             "TTL": "1800",
             "Type": "CNAME",
         }
+
+
+def test_email_identity_bounces_through_the_mail_subdomain(dev: Template) -> None:
+    dev.has_resource_properties(
+        "AWS::SES::EmailIdentity",
+        {
+            "EmailIdentity": "dev.example.com",
+            "MailFromAttributes": {"MailFromDomain": "mail.dev.example.com"},
+        },
+    )
+
+
+def test_mail_subdomain_has_the_ses_mx_and_spf_records(dev: Template) -> None:
+    records = dev.find_resources(
+        "AWS::Route53::RecordSet", {"Properties": {"Name": "mail.dev.example.com."}}
+    )
+
+    assert [record["Properties"] for record in records.values()] == [
+        {
+            "HostedZoneId": TEST_ZONE_ID,
+            "Name": "mail.dev.example.com.",
+            "ResourceRecords": ["10 feedback-smtp.eu-west-1.amazonses.com"],
+            "TTL": "1800",
+            "Type": "MX",
+        },
+        {
+            "HostedZoneId": TEST_ZONE_ID,
+            "Name": "mail.dev.example.com.",
+            "ResourceRecords": ['"v=spf1 include:amazonses.com ~all"'],
+            "TTL": "1800",
+            "Type": "TXT",
+        },
+    ]
+
+
+def test_zone_publishes_a_quarantine_dmarc_policy(dev: Template) -> None:
+    records = dev.find_resources(
+        "AWS::Route53::RecordSet", {"Properties": {"Name": "_dmarc.dev.example.com."}}
+    )
+
+    assert [record["Properties"] for record in records.values()] == [
+        {
+            "HostedZoneId": TEST_ZONE_ID,
+            "Name": "_dmarc.dev.example.com.",
+            "ResourceRecords": ['"v=DMARC1; p=quarantine"'],
+            "TTL": "1800",
+            "Type": "TXT",
+        }
+    ]
+
+
+def test_user_notification_log_group_is_vended_unencrypted_and_kept_three_months(
+    dev: Template,
+) -> None:
+    dev.has_resource(
+        "AWS::Logs::LogGroup",
+        {
+            "DeletionPolicy": "Retain",
+            "UpdateReplacePolicy": "Retain",
+            "Properties": Match.object_like(
+                {
+                    "LogGroupName": (
+                        "/aws/vendedlogs/cognito/chocala-development/user-notification"
+                    ),
+                    "RetentionInDays": 90,
+                    # Cognito cannot deliver logs to a KMS-encrypted log group
+                    "KmsKeyId": Match.absent(),
+                }
+            ),
+        },
+    )
+
+
+def test_user_pool_delivers_its_email_errors_to_the_log_group(dev: Template) -> None:
+    deliveries = dev.find_resources("AWS::Cognito::LogDeliveryConfiguration")
+
+    assert [delivery["Properties"] for delivery in deliveries.values()] == [
+        {
+            "LogConfigurations": [
+                {
+                    # The log group ARN without the ":*" suffix: Cognito rejects it
+                    "CloudWatchLogsConfiguration": {
+                        "LogGroupArn": {
+                            "Fn::Join": [
+                                "",
+                                [
+                                    "arn:aws:logs:eu-west-1:111111111111:log-group:",
+                                    {"Ref": USER_NOTIFICATION_LOG_GROUP},
+                                ],
+                            ]
+                        }
+                    },
+                    "EventSource": "userNotification",
+                    "LogLevel": "ERROR",
+                }
+            ],
+            "UserPoolId": {"Ref": USER_POOL},
+        }
+    ]
+
+
+def test_exposes_the_user_notification_log_group_to_the_dashboard() -> None:
+    stack = _build(create_config())
+
+    assert stack.resolve(stack.user_notification_log_group.log_group_name) == {
+        "Ref": USER_NOTIFICATION_LOG_GROUP
+    }
 
 
 def test_prefix_domain_uses_managed_login(dev: Template) -> None:
@@ -245,7 +358,7 @@ def test_custom_domain_adds_a_domain_and_its_alias(custom: Template) -> None:
     custom.resource_count_is("AWS::Cognito::UserPool", 1)
     custom.resource_count_is("AWS::Cognito::UserPoolDomain", 2)
     custom.resource_count_is("AWS::SES::EmailIdentity", 1)
-    custom.resource_count_is("AWS::Route53::RecordSet", 4)
+    custom.resource_count_is("AWS::Route53::RecordSet", 7)
     custom.resource_count_is("AWS::SSM::Parameter", 4)
 
 
@@ -345,13 +458,18 @@ def test_logical_ids_never_change(dev: Template) -> None:
     # Renaming a construct ID makes CloudFormation replace the resource
     assert set(dev.to_json()["Resources"]) == {
         "CognitoDomainParameterAB13218C",
+        "DmarcRecord17E400DB",
         EMAIL_IDENTITY,
         "EmailIdentityDkimDnsToken1BA32ACB3",
         "EmailIdentityDkimDnsToken2BBEBB8EC",
         "EmailIdentityDkimDnsToken3BB5E8A49",
+        "EmailIdentityMailFromMxRecordCEAAECD0",
+        "EmailIdentityMailFromTxtRecordE6B5E5D0",
         "IssuerUrlParameter63AEE8A4",
         "PrefixDomain15043229",
         USER_POOL,
+        "UserNotificationLogDelivery",
+        USER_NOTIFICATION_LOG_GROUP,
         "UserPoolArnParameter78D8D44D",
         "UserPoolIdParameter574506B4",
     }
@@ -363,13 +481,18 @@ def test_custom_domain_logical_ids_never_change(custom: Template) -> None:
         "CognitoDomainParameterAB13218C",
         CUSTOM_DOMAIN,
         "CustomDomainAlias28E1FE2E",
+        "DmarcRecord17E400DB",
         EMAIL_IDENTITY,
         "EmailIdentityDkimDnsToken1BA32ACB3",
         "EmailIdentityDkimDnsToken2BBEBB8EC",
         "EmailIdentityDkimDnsToken3BB5E8A49",
+        "EmailIdentityMailFromMxRecordCEAAECD0",
+        "EmailIdentityMailFromTxtRecordE6B5E5D0",
         "IssuerUrlParameter63AEE8A4",
         "PrefixDomain15043229",
         USER_POOL,
+        "UserNotificationLogDelivery",
+        USER_NOTIFICATION_LOG_GROUP,
         "UserPoolArnParameter78D8D44D",
         "UserPoolIdParameter574506B4",
     }

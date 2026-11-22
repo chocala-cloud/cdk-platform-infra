@@ -1,8 +1,9 @@
 from typing import Any
 
-from aws_cdk import RemovalPolicy, Stack, Tags
+from aws_cdk import ArnFormat, RemovalPolicy, Stack, Tags
 from aws_cdk import aws_certificatemanager as acm
 from aws_cdk import aws_cognito as cognito
+from aws_cdk import aws_logs as logs
 from aws_cdk import aws_route53 as route53
 from aws_cdk import aws_route53_targets as targets
 from aws_cdk import aws_ses as ses
@@ -34,7 +35,19 @@ class PlatformAuthStack(Stack):
             hosted_zone_id=environment_config.zone.zone_id,
             zone_name=zone_name,
         )
-        ses.EmailIdentity(self, "EmailIdentity", identity=ses.Identity.public_hosted_zone(zone))
+        ses.EmailIdentity(
+            self,
+            "EmailIdentity",
+            identity=ses.Identity.public_hosted_zone(zone),
+            mail_from_domain=f"mail.{zone_name}",
+        )
+        route53.TxtRecord(
+            self,
+            "DmarcRecord",
+            zone=zone,
+            record_name=f"_dmarc.{zone_name}",
+            values=["v=DMARC1; p=quarantine"],
+        )
 
         cognito_user_pool = cognito.UserPool(
             self,
@@ -124,6 +137,34 @@ class PlatformAuthStack(Stack):
                 target=route53.RecordTarget.from_alias(targets.UserPoolDomainTarget(custom_domain)),
             )
             cognito_domain = custom_domain_name
+
+        self.user_notification_log_group = logs.LogGroup(
+            self,
+            "UserNotificationLogGroup",
+            log_group_name=f"/aws/vendedlogs/cognito/chocala-{environment_config.env_slug}/user-notification",
+            retention=logs.RetentionDays.THREE_MONTHS,
+        )
+
+        cognito.CfnLogDeliveryConfiguration(
+            self,
+            "UserNotificationLogDelivery",
+            user_pool_id=cognito_user_pool.user_pool_id,
+            log_configurations=[
+                cognito.CfnLogDeliveryConfiguration.LogConfigurationProperty(
+                    event_source="userNotification",
+                    log_level="ERROR",
+                    cloud_watch_logs_configuration=cognito.CfnLogDeliveryConfiguration.CloudWatchLogsConfigurationProperty(
+                        # Cognito rejects the ":*" suffix that log_group_arn carries
+                        log_group_arn=self.format_arn(
+                            service="logs",
+                            resource="log-group",
+                            resource_name=self.user_notification_log_group.log_group_name,
+                            arn_format=ArnFormat.COLON_RESOURCE_NAME,
+                        )
+                    ),
+                )
+            ],
+        )
 
         ssm.StringParameter(
             self,
