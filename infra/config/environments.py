@@ -31,7 +31,7 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             email_otp_enabled=False,
             custom_domain_enabled=True,
         ),
-        waf=WafConfig(enabled=False, origin_verify="off", rate_limit=300, rate_window_sec=60),
+        waf=WafConfig(enabled=False, origin_verify="off", rules_action="count", rate_limit=300, rate_window_sec=60),
         github=GithubConfig(deploy_ref="refs/heads/main"),
     ),
     "PRODUCTION": EnvironmentConfig(
@@ -50,7 +50,7 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             email_otp_enabled=False,
             custom_domain_enabled=True,
         ),
-        waf=WafConfig(enabled=False, origin_verify="off", rate_limit=600, rate_window_sec=60),
+        waf=WafConfig(enabled=False, origin_verify="off", rules_action="count", rate_limit=600, rate_window_sec=60),
         github=GithubConfig(deploy_ref="refs/tags/v*", deploy_actor_id="12084834"),
     ),
 }

@@ -2,7 +2,7 @@ from infra.config.cognito import CognitoConfig
 from infra.config.delegation import Delegation
 from infra.config.environment import EnvironmentConfig, EnvironmentName, EnvironmentSlug
 from infra.config.github import GithubConfig
-from infra.config.waf import OriginVerifyMode, WafConfig
+from infra.config.waf import OriginVerifyMode, RulesAction, WafConfig
 from infra.config.zone import ZoneConfig
 
 TEST_ACCOUNT = "111111111111"
@@ -64,6 +64,7 @@ def create_waf(
     *,
     enabled: bool = False,
     origin_verify: OriginVerifyMode = "off",
+    rules_action: RulesAction = "block",
     rate_limit: int = TEST_RATE_LIMIT,
     rate_window_sec: int = TEST_RATE_WINDOW_SEC,
     blocked_ipv4: tuple[str, ...] = (),
@@ -72,6 +73,7 @@ def create_waf(
     return WafConfig(
         enabled=enabled,
         origin_verify=origin_verify,
+        rules_action=rules_action,
         rate_limit=rate_limit,
         rate_window_sec=rate_window_sec,
         blocked_ipv4=blocked_ipv4,

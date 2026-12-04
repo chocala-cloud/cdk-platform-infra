@@ -2,7 +2,7 @@ import dataclasses
 
 import pytest
 
-from infra.config.waf import OriginVerifyMode
+from infra.config.waf import OriginVerifyMode, RulesAction
 from tests.support.factory.config import create_waf
 
 pytestmark = pytest.mark.infra
@@ -72,4 +72,16 @@ def test_waf_rejects_an_unknown_origin_verify_mode() -> None:
         create_waf(
             enabled=True,
             origin_verify="on",  # type: ignore[arg-type]  # asserting the runtime check
+        )
+
+
+@pytest.mark.parametrize("action", ["count", "block"])
+def test_waf_accepts_both_rules_actions(action: RulesAction) -> None:
+    assert create_waf(rules_action=action).rules_action == action
+
+
+def test_waf_rejects_an_unknown_rules_action() -> None:
+    with pytest.raises(ValueError, match=r"^invalid rules_action 'allow'$"):
+        create_waf(
+            rules_action="allow",  # type: ignore[arg-type]  # asserting the runtime check
         )

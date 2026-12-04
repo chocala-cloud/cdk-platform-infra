@@ -77,6 +77,11 @@ def plain_waf_template() -> Template:
     return _synth(create_config(waf=create_waf(enabled=True, origin_verify="off", rate_limit=500, rate_window_sec=600)))
 
 
+@pytest.fixture
+def counting_waf_template() -> Template:
+    return _synth(create_config(waf=create_waf(enabled=True, origin_verify="insert", rules_action="count")))
+
+
 def _only_logical_id(template: Template, resource_type: str) -> str:
     resources = template.find_resources(resource_type)
     assert len(resources) == 1
@@ -178,11 +183,22 @@ def test_origin_secret_value_is_never_in_the_template(template: Template) -> Non
 # --- Amplify web ACL ---
 
 
-def test_disabled_waf_creates_no_web_acl_and_publishes_no_arn(template: Template) -> None:
+def test_disabled_waf_creates_no_web_acl_and_publishes_none_as_its_arn(template: Template) -> None:
     template.resource_count_is("AWS::WAFv2::WebACL", 0)
     template.resource_count_is("AWS::WAFv2::IPSet", 0)
     names = [res["Properties"]["Name"] for res in template.find_resources("AWS::SSM::Parameter").values()]
-    assert names == ["/avila-labs/development/cdk-platform-infra/acm/wildcard-certificate-arn"]
+    assert sorted(names) == [
+        "/avila-labs/development/cdk-platform-infra/acm/wildcard-certificate-arn",
+        "/avila-labs/development/cdk-platform-infra/waf/amplify-web-acl-arn",
+    ]
+    template.has_resource_properties(
+        "AWS::SSM::Parameter",
+        {
+            "Name": "/avila-labs/development/cdk-platform-infra/waf/amplify-web-acl-arn",
+            "Type": "String",
+            "Value": "none",
+        },
+    )
 
 
 def test_web_acl_inserts_the_secret_as_a_dynamic_reference(waf_template: Template) -> None:
@@ -298,14 +314,41 @@ def test_blocked_ips_rule_blocks_both_ip_sets(waf_template: Template) -> None:
     ]
 
 
-def test_rate_limit_rule_blocks_per_ip_over_the_configured_window(waf_template: Template) -> None:
+def test_rate_limit_rule_blocks_per_ip_outside_build_assets_over_the_configured_window(waf_template: Template) -> None:
     rule = _rules(waf_template)["RateLimitPerIp"]
     assert rule["Action"] == {"Block": {}}
     assert rule["Statement"]["RateBasedStatement"] == {
         "Limit": 1000,
         "AggregateKeyType": "IP",
         "EvaluationWindowSec": 300,
+        "ScopeDownStatement": {
+            "NotStatement": {
+                "Statement": {
+                    "ByteMatchStatement": {
+                        "FieldToMatch": {"UriPath": {}},
+                        "PositionalConstraint": "STARTS_WITH",
+                        "SearchString": "/_next/static/",
+                        "TextTransformations": [{"Priority": 0, "Type": "NONE"}],
+                    }
+                }
+            }
+        },
     }
+
+
+def test_counting_rules_count_the_rate_limit_and_every_managed_group(counting_waf_template: Template) -> None:
+    rules = _rules(counting_waf_template)
+
+    assert rules["RateLimitPerIp"]["Action"] == {"Count": {}}
+    for group in MANAGED_GROUPS:
+        assert rules[group]["OverrideAction"] == {"Count": {}}
+
+
+def test_counting_rules_still_block_spoofed_headers_and_listed_ips(counting_waf_template: Template) -> None:
+    rules = _rules(counting_waf_template)
+
+    assert rules["BlockSpoofedWafHeaders"]["Action"] == {"Block": {}}
+    assert rules["BlockedIps"]["Action"] == {"Block": {}}
 
 
 def test_rate_limit_and_window_come_from_the_config(plain_waf_template: Template) -> None:
@@ -357,6 +400,16 @@ def test_logical_ids_never_change(waf_template: Template) -> None:
         "AmplifyWebAclArnParameter64CC8735",
         "BlockedIpv4",
         "BlockedIpv6",
+        "OriginVerifySecret1DED2FB3",
+        "WildcardCertificate25A2E830",
+        "WildcardCertificateArnParameter1860DA4D",
+    }
+
+
+def test_logical_ids_never_change_with_the_waf_off(template: Template) -> None:
+    # Toggling the WAF must update the ARN parameter, never replace it
+    assert set(template.to_json()["Resources"]) == {
+        "AmplifyWebAclArnParameter64CC8735",
         "OriginVerifySecret1DED2FB3",
         "WildcardCertificate25A2E830",
         "WildcardCertificateArnParameter1860DA4D",

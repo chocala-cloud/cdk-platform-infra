@@ -68,6 +68,7 @@ class PlatformGlobalStack(Stack):
         environment_config: EnvironmentConfig,
         origin_verify_secret: secretsmanager.Secret,
     ) -> None:
+        web_acl_arn = "none"
         if environment_config.waf.enabled:
             web_acl_name = f"amplify-{environment_config.env_slug}"
 
@@ -132,6 +133,26 @@ class PlatformGlobalStack(Stack):
                     )
                 )
 
+            # BlockSpoofedWafHeaders and BlockedIps keep blocking: counting them lets forged headers and listed IPs through
+            rate_limit_action = CfnWebACL.RuleActionProperty(block={})
+            managed_group_override = CfnWebACL.OverrideActionProperty(none={})
+            if environment_config.waf.rules_action == "count":
+                rate_limit_action = CfnWebACL.RuleActionProperty(count={})
+                managed_group_override = CfnWebACL.OverrideActionProperty(count={})
+
+            outside_build_assets = CfnWebACL.StatementProperty(
+                not_statement=CfnWebACL.NotStatementProperty(
+                    statement=CfnWebACL.StatementProperty(
+                        byte_match_statement=CfnWebACL.ByteMatchStatementProperty(
+                            field_to_match=CfnWebACL.FieldToMatchProperty(uri_path={}),
+                            positional_constraint="STARTS_WITH",
+                            search_string="/_next/static/",
+                            text_transformations=[CfnWebACL.TextTransformationProperty(priority=0, type="NONE")],
+                        )
+                    )
+                )
+            )
+
             web_acl = CfnWebACL(
                 self,
                 "AmplifyWebAcl",
@@ -170,12 +191,13 @@ class PlatformGlobalStack(Stack):
                     CfnWebACL.RuleProperty(
                         name="RateLimitPerIp",
                         priority=2,
-                        action=CfnWebACL.RuleActionProperty(block={}),
+                        action=rate_limit_action,
                         statement=CfnWebACL.StatementProperty(
                             rate_based_statement=CfnWebACL.RateBasedStatementProperty(
                                 limit=environment_config.waf.rate_limit,
                                 aggregate_key_type="IP",
                                 evaluation_window_sec=environment_config.waf.rate_window_sec,
+                                scope_down_statement=outside_build_assets,
                             )
                         ),
                         visibility_config=CfnWebACL.VisibilityConfigProperty(
@@ -187,7 +209,7 @@ class PlatformGlobalStack(Stack):
                     CfnWebACL.RuleProperty(
                         name="AWSManagedRulesAmazonIpReputationList",
                         priority=3,
-                        override_action=CfnWebACL.OverrideActionProperty(none={}),
+                        override_action=managed_group_override,
                         statement=CfnWebACL.StatementProperty(
                             managed_rule_group_statement=CfnWebACL.ManagedRuleGroupStatementProperty(
                                 vendor_name="AWS", name="AWSManagedRulesAmazonIpReputationList"
@@ -202,7 +224,7 @@ class PlatformGlobalStack(Stack):
                     CfnWebACL.RuleProperty(
                         name="AWSManagedRulesKnownBadInputsRuleSet",
                         priority=4,
-                        override_action=CfnWebACL.OverrideActionProperty(none={}),
+                        override_action=managed_group_override,
                         statement=CfnWebACL.StatementProperty(
                             managed_rule_group_statement=CfnWebACL.ManagedRuleGroupStatementProperty(
                                 vendor_name="AWS", name="AWSManagedRulesKnownBadInputsRuleSet"
@@ -217,7 +239,7 @@ class PlatformGlobalStack(Stack):
                     CfnWebACL.RuleProperty(
                         name="AWSManagedRulesCommonRuleSet",
                         priority=5,
-                        override_action=CfnWebACL.OverrideActionProperty(none={}),
+                        override_action=managed_group_override,
                         statement=CfnWebACL.StatementProperty(
                             managed_rule_group_statement=CfnWebACL.ManagedRuleGroupStatementProperty(
                                 vendor_name="AWS",
@@ -239,11 +261,12 @@ class PlatformGlobalStack(Stack):
                     ),
                 ],
             )
+            web_acl_arn = web_acl.attr_arn
 
-            # web-subscriptions reads this exact path to attach the web ACL to its Amplify apps
-            ssm.StringParameter(
-                self,
-                "AmplifyWebAclArnParameter",
-                parameter_name=f"/avila-labs/{environment_config.env_slug}/cdk-platform-infra/waf/amplify-web-acl-arn",
-                string_value=web_acl.attr_arn,
-            )
+        # web-subscriptions attaches the web ACL only when this is not "none"
+        ssm.StringParameter(
+            self,
+            "AmplifyWebAclArnParameter",
+            parameter_name=f"/avila-labs/{environment_config.env_slug}/cdk-platform-infra/waf/amplify-web-acl-arn",
+            string_value=web_acl_arn,
+        )

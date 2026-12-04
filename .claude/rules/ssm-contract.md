@@ -15,16 +15,16 @@ paths:
 - No CloudFormation exports (`CfnOutput(export_name=...)`) for values other repos consume.
 - Values between this repo's own stacks in different regions: `cross_region_references=True`.
 
-| Direction | Path                                                                      | Consumer / producer   |
-| --------- | ------------------------------------------------------------------------- | --------------------- |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/domain`                | cdk-bff-subscriptions |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/issuer-url`            | cdk-bff-subscriptions |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/user-pool-id`          | cdk-bff-subscriptions |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/dns/zone-name`                 | cdk-bff-subscriptions |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/waf/amplify-web-acl-arn`       | web-subscriptions     |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/acm/wildcard-certificate-arn`  | none yet              |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/user-pool-arn`         | none yet              |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/dns/zone-id`                   | none yet              |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/events/bus-arn`                | none yet              |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/waf/origin-verify-mode`        | none yet              |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/waf/origin-verify-secret-name` | none yet              |
+| Direction | Path                                                                                             | Consumer / producer   |
+| --------- | ------------------------------------------------------------------------------------------------ | --------------------- |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/domain`                                       | cdk-bff-subscriptions |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/issuer-url`                                   | cdk-bff-subscriptions |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/user-pool-id`                                 | cdk-bff-subscriptions |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/dns/zone-name`                                        | cdk-bff-subscriptions |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/waf/amplify-web-acl-arn` (`none` when the WAF is off) | web-subscriptions     |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/acm/wildcard-certificate-arn`                         | none yet              |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/user-pool-arn`                                | none yet              |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/dns/zone-id`                                          | none yet              |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/events/bus-arn`                                       | none yet              |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/waf/origin-verify-mode`                               | none yet              |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/waf/origin-verify-secret-name`                        | none yet              |
