@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Literal, get_args
 
 OriginVerifyMode = Literal["off", "insert", "enforce"]
+RulesAction = Literal["count", "block"]
 WAF_MIN_RATE_LIMIT = 10
 WAF_RATE_WINDOWS = (60, 120, 300, 600)
 
@@ -19,6 +20,7 @@ def _require_cidrs(cidrs: tuple[str, ...], version: int) -> None:
 class WafConfig:
     enabled: bool
     origin_verify: OriginVerifyMode
+    rules_action: RulesAction
     rate_limit: int
     rate_window_sec: int
     blocked_ipv4: tuple[str, ...] = ()
@@ -27,6 +29,9 @@ class WafConfig:
     def __post_init__(self) -> None:
         if self.origin_verify not in get_args(OriginVerifyMode):
             raise ValueError(f"invalid origin_verify mode {self.origin_verify!r}")
+
+        if self.rules_action not in get_args(RulesAction):
+            raise ValueError(f"invalid rules_action {self.rules_action!r}")
 
         if self.origin_verify != "off" and not self.enabled:
             raise ValueError("origin_verify needs the web ACL: set enabled=True")

@@ -72,6 +72,7 @@ def create_waf(
     return WafConfig(
         enabled=enabled,
         origin_verify=origin_verify,
+        rules_action="block",
         rate_limit=rate_limit,
         rate_window_sec=rate_window_sec,
         blocked_ipv4=blocked_ipv4,
