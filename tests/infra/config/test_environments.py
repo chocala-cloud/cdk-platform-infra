@@ -33,9 +33,9 @@ def test_dev_delegates_nothing() -> None:
     assert environments["DEVELOPMENT"].zone.delegations == ()
 
 
-def test_waf_starts_disabled_everywhere() -> None:
+def test_waf_starts_disabled_and_counting_everywhere() -> None:
     for config in environments.values():
-        assert (config.waf.enabled, config.waf.origin_verify) == (False, "off")
+        assert (config.waf.enabled, config.waf.origin_verify, config.waf.rules_action) == (False, "off", "count")
 
 
 def test_waf_rate_limits() -> None:
