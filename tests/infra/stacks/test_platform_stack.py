@@ -9,6 +9,7 @@ from infra.stacks.platform_stack import PlatformStack
 from tests.support.cdk_app import create_app
 from tests.support.factory.config import (
     TEST_ACCOUNT,
+    TEST_GOOGLE_SITE_VERIFICATION,
     TEST_NAME_SERVERS,
     TEST_PARENT_ZONE_NAME,
     TEST_ZONE_ID,
@@ -45,7 +46,11 @@ def parent() -> Template:
     return _synth(
         create_config(
             env="PRODUCTION",
-            zone=create_zone(zone_name=TEST_PARENT_ZONE_NAME, delegations=(create_delegation(),)),
+            zone=create_zone(
+                zone_name=TEST_PARENT_ZONE_NAME,
+                delegations=(create_delegation(),),
+                google_site_verification=TEST_GOOGLE_SITE_VERIFICATION,
+            ),
         )
     )
 
@@ -54,7 +59,7 @@ def test_zone_is_imported_not_created(dev: Template) -> None:
     dev.resource_count_is("AWS::Route53::HostedZone", 0)
 
 
-def test_zone_without_delegations_has_no_records(dev: Template) -> None:
+def test_zone_without_delegations_or_site_verification_has_no_records(dev: Template) -> None:
     dev.resource_count_is("AWS::Route53::RecordSet", 0)
 
 
@@ -71,6 +76,25 @@ def test_parent_zone_delegates_the_child_zone(parent: Template) -> None:
             "TTL": "172800",
         },
     )
+
+
+def test_parent_zone_publishes_the_google_site_verification_at_its_apex(parent: Template) -> None:
+    txt_records = parent.find_resources("AWS::Route53::RecordSet", {"Properties": {"Type": "TXT"}})
+    assert len(txt_records) == 1
+    parent.has_resource_properties(
+        "AWS::Route53::RecordSet",
+        {
+            "Name": "example.com.",
+            "Type": "TXT",
+            "HostedZoneId": TEST_ZONE_ID,
+            "ResourceRecords": ['"google-site-verification=Test_token-0123456789"'],
+            "TTL": "1800",
+        },
+    )
+
+
+def test_parent_zone_owns_the_delegation_and_the_site_verification(parent: Template) -> None:
+    parent.resource_count_is("AWS::Route53::RecordSet", 2)
 
 
 def test_publishes_the_ssm_contract(dev: Template) -> None:
@@ -100,6 +124,7 @@ def test_logical_ids_never_change(parent: Template) -> None:
     # Renaming a construct ID makes CloudFormation replace the resource
     assert set(parent.to_json()["Resources"]) == {
         "Delegation07D2B7234",
+        "GoogleSiteVerification28FEB11D",
         "OriginVerifyModeParameterF685F66E",
         "OriginVerifySecretNameParameter916F8A20",
         "ZoneIdParameterB942C1BB",

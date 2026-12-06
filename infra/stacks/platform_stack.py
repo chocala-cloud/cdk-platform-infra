@@ -38,6 +38,15 @@ class PlatformStack(Stack):
                 ttl=Duration.days(2),
             )
 
+        # Route 53 holds one TXT record set per name: any other apex TXT (SPF) goes into these values
+        if environment_config.zone.google_site_verification:
+            route53.TxtRecord(
+                self,
+                "GoogleSiteVerification",
+                zone=zone,
+                values=[environment_config.zone.google_site_verification],
+            )
+
         ssm.StringParameter(
             self,
             "ZoneIdParameter",

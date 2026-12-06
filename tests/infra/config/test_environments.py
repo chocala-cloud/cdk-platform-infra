@@ -33,6 +33,16 @@ def test_dev_delegates_nothing() -> None:
     assert environments["DEVELOPMENT"].zone.delegations == ()
 
 
+def test_prod_verifies_its_apex_for_google_search_console() -> None:
+    verification = environments["PRODUCTION"].zone.google_site_verification
+
+    assert verification == "google-site-verification=aQ1KO6iMo16LkemjTOiAweXU17UWZSj9obeeZ5rAhkc"
+
+
+def test_dev_has_no_google_site_verification() -> None:
+    assert environments["DEVELOPMENT"].zone.google_site_verification is None
+
+
 def test_waf_starts_disabled_and_counting_everywhere() -> None:
     for config in environments.values():
         assert (config.waf.enabled, config.waf.origin_verify, config.waf.rules_action) == (False, "off", "count")

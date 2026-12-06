@@ -4,6 +4,7 @@ import re
 import pytest
 
 from tests.support.factory.config import (
+    TEST_GOOGLE_SITE_VERIFICATION,
     TEST_PARENT_ZONE_NAME,
     TEST_ZONE_ID,
     TEST_ZONE_NAME,
@@ -50,3 +51,32 @@ def test_delegation_must_be_a_strict_subdomain(delegated: str) -> None:
             zone_name=TEST_PARENT_ZONE_NAME,
             delegations=(create_delegation(zone_name=delegated),),
         )
+
+
+def test_zone_has_no_google_site_verification_by_default() -> None:
+    assert create_zone().google_site_verification is None
+
+
+def test_zone_keeps_its_google_site_verification() -> None:
+    zone = create_zone(google_site_verification=TEST_GOOGLE_SITE_VERIFICATION)
+
+    assert zone.google_site_verification == "google-site-verification=Test_token-0123456789"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "Test_token-0123456789",
+        "google-site-verification=",
+        "Google-site-verification=Test_token-0123456789",
+        '"google-site-verification=Test_token-0123456789"',
+        "google-site-verification=Test token",
+        "google-site-verification=Test_token-0123456789\n",
+        "v=spf1 -all",
+    ],
+    ids=["empty", "token-only", "prefix-only", "capitalised", "quoted", "space", "trailing-newline", "other-txt"],
+)
+def test_zone_rejects_an_invalid_google_site_verification(value: str) -> None:
+    with pytest.raises(ValueError, match="invalid Google site verification"):
+        create_zone(google_site_verification=value)
