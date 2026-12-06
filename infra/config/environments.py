@@ -43,6 +43,7 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             zone_id=PROD_ZONE_ID,
             zone_name="chocala.cloud",
             delegations=(Delegation(zone_name="dev.chocala.cloud", name_servers=DEV_NAME_SERVERS),),
+            google_site_verification="google-site-verification=aQ1KO6iMo16LkemjTOiAweXU17UWZSj9obeeZ5rAhkc",
         ),
         cognito=CognitoConfig(
             prefix_domain="chocala-production",

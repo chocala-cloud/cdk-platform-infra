@@ -16,6 +16,7 @@ TEST_NAME_SERVERS = (
     "ns-3.awsdns-03.com",
     "ns-4.awsdns-04.net",
 )
+TEST_GOOGLE_SITE_VERIFICATION = "google-site-verification=Test_token-0123456789"
 TEST_PREFIX_DOMAIN = "example-development"
 TEST_RATE_LIMIT = 1000
 TEST_RATE_WINDOW_SEC = 300
@@ -41,8 +42,14 @@ def create_zone(
     zone_id: str = TEST_ZONE_ID,
     zone_name: str = TEST_ZONE_NAME,
     delegations: tuple[Delegation, ...] = (),
+    google_site_verification: str | None = None,
 ) -> ZoneConfig:
-    return ZoneConfig(zone_id=zone_id, zone_name=zone_name, delegations=delegations)
+    return ZoneConfig(
+        zone_id=zone_id,
+        zone_name=zone_name,
+        delegations=delegations,
+        google_site_verification=google_site_verification,
+    )
 
 
 def create_cognito(
