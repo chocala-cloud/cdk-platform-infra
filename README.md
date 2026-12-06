@@ -104,13 +104,148 @@ GitHub Actions deploys the `Platform*` stacks:
 - **The access stacks** are never deployed by CI, which must not change the roles it runs as. The owner
   deploys them from a workstation: `make deploy-github-stack-dev` and `make deploy-github-stack-prod`.
 
+## Turning the WAF on and off
+
+The Amplify web ACL is off in both environments until there are real users. One line in
+[`infra/config/environments.py`](infra/config/environments.py) turns it on. The web and the BFF pick up
+the change the next time they deploy, with no code change of their own, because the CDK CLI never skips
+a stack whose parameters come from SSM.
+
+| `WafConfig`                                                   | Web ACL                                         | `web-subscriptions`      | `cdk-bff-subscriptions`                                        |
+| ------------------------------------------------------------- | ----------------------------------------------- | ------------------------ | -------------------------------------------------------------- |
+| `enabled=False, origin_verify="off"` (today)                  | none; `waf/amplify-web-acl-arn` is `none`       | no association           | checks nothing                                                 |
+| `enabled=True, origin_verify="insert", rules_action="count"`  | inserts `x-amzn-waf-origin-verify`; rules count | attaches it to both apps | compares the header and logs `Origin header let through`       |
+| `enabled=True, origin_verify="enforce", rules_action="block"` | inserts the header; rules block                 | attaches it to both apps | requires the header: a missing one is a 401, a wrong one a 403 |
+
+`BlockSpoofedWafHeaders` and `BlockedIps` block in every mode. While the WAF is on, AWS WAF charges about
+11 USD a month per environment, prorated by the hour: 5 for the web ACL and 1 for each of its six rules,
+plus 0.60 per million requests ([AWS WAF pricing](https://aws.amazon.com/waf/pricing/)). Amplify may add its
+own [firewall charge](https://docs.aws.amazon.com/amplify/latest/userguide/waf-pricing.html). `count` costs
+the same as `block`; only `enabled=False` costs nothing.
+
+Each repository deploys from a workstation:
+
+| Repository              | Development                                                                                          | Production                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `cdk-platform-infra`    | `make deploy-dev`                                                                                    | `make deploy-prod`                               |
+| `web-subscriptions`     | `pnpm exec cdk deploy ChocalaWebWaf-development --exclusively --profile avila-labs-dev`, in `infra/` | the same with `production` and `avila-labs-prod` |
+| `cdk-bff-subscriptions` | `make package deploy-dev`                                                                            | `make package deploy-prod`                       |
+
+The web deploys only the stack that attaches the web ACL, so nothing else in it changes. The BFF deploys
+from the commit its environment already runs (`main` in development, the latest tag in production) and
+builds its package first: `make deploy-*` ships whatever `dist/` already holds.
+
+### Turning it on
+
+Deploy in this order: **platform, web, BFF**. If the BFF requires the header before the web attaches the
+web ACL, browsers get a 401 on `/api/*`. Today the web's deploy cannot attach it: see
+[the web cannot attach both apps](#known-issue-the-web-cannot-attach-both-apps).
+
+Without an attack in progress, go in two steps:
+
+1. Set `enabled=True, origin_verify="insert", rules_action="count"`, then deploy the platform, the web and
+   the BFF. Sign in and browse the app, then run the `insert` check below: no browser request should arrive
+   without the header.
+2. Set `origin_verify="enforce", rules_action="block"`, then deploy the platform and the BFF. Run the
+   `enforce` checks.
+
+Under attack, go straight to `enforce` and `block`, then deploy the platform, the web and the BFF. Production
+deploys from a tag; to be quick, the owner runs `make deploy-prod` from a workstation, then merges the change
+and tags it so that `main` matches production.
+
+### Checks
+
+```bash
+PROFILE=avila-labs-dev ENV_SLUG=development APP=https://app.dev.chocala.cloud
+API=$(aws ssm get-parameter --profile $PROFILE --query Parameter.Value --output text \
+  --name /avila-labs/$ENV_SLUG/cdk-bff-subscriptions/api-url)
+
+# insert and enforce: the web ACL is attached and blocks a forged header
+curl -s -o /dev/null -w '%{http_code}\n' -H 'x-amzn-waf-origin-verify: forged' "$APP/api/auth/login"   # 403
+
+# insert: no output means every browser request carried the header
+aws logs filter-log-events --profile $PROFILE --query 'events[].message' --output text \
+  --log-group-name /avila-labs/$ENV_SLUG/bff-subscriptions-authorization-lambda-log-group \
+  --filter-pattern '"Origin header let through"' --start-time $(( ($(date +%s) - 900) * 1000 ))
+
+# enforce: direct calls to the API are refused
+curl -s -o /dev/null -w '%{http_code}\n' "$API/v1/identities/me"   # 401, no Lambda runs
+curl -s -o /dev/null -w '%{http_code}\n' "$API/auth/login"         # 401
+curl -s -o /dev/null -w '%{http_code}\n' -H 'x-amzn-waf-origin-verify: forged' \
+  -H 'Cookie: __Host-avl-session=forged' "$API/v1/identities/me"   # 403
+curl -s -o /dev/null -w '%{http_code}\n' "$APP/api/auth/login"     # 302: through the app it still works
+```
+
+In development, the app asks for its basic-auth credentials: add `-u <user>:<password>` to the calls to
+`$APP`. In `insert`, the session authorizer only logs when its cache misses, once per cookie every five
+minutes, so sign in with a fresh session. In `enforce`, sign in and open `/onboarding` in a browser: both
+must work, and the web ACL's sampled requests show the traffic.
+
+### Turning it off
+
+1. Set `origin_verify="insert"`, then deploy the platform and the BFF. The WAF keeps inserting the header
+   while the BFF stops requiring it.
+2. Detach the web ACL from both Amplify apps by hand. CloudFormation cannot delete a web ACL that is still
+   attached, and the attachment belongs to the web's stack:
+
+   ```bash
+   for app in $(aws amplify list-apps --profile $PROFILE --region eu-west-1 --output text \
+     --query "apps[?starts_with(name, 'chocala-web-')].appArn"); do
+     until aws wafv2 disassociate-web-acl --profile $PROFILE --region us-east-1 --resource-arn "$app"; do
+       sleep 60
+     done
+     until [ "$(aws amplify get-app --profile $PROFILE --region eu-west-1 --app-id "${app##*/}" \
+       --query app.wafConfiguration --output text)" = "None" ]; do
+       sleep 15
+     done
+   done
+   ```
+
+3. Set `enabled=False, origin_verify="off"`, then deploy the platform, the web and the BFF. The platform
+   deletes the web ACL and publishes `none`, the web drops its associations, and the BFF stops checking the
+   header.
+
+### Known issue: the web cannot attach both apps
+
+Amplify throttles web ACL operations: right after one, it answers the next with `Rate exceeded` or
+`429 Too Many Requests` and asks to wait a few minutes. The web's stack attaches both apps at once, so its
+deploy fails and rolls back. Until it attaches them one at a time, attach them by hand in place of the web's
+deploy, the subscriptions app first because it serves `/api/*` and the SSR:
+
+```bash
+ACL=$(aws ssm get-parameter --profile $PROFILE --region us-east-1 --query Parameter.Value --output text \
+  --name /avila-labs/$ENV_SLUG/cdk-platform-infra/waf/amplify-web-acl-arn)
+for name in chocala-web-subscriptions-$ENV_SLUG chocala-web-landing-$ENV_SLUG; do
+  app=$(aws amplify list-apps --profile $PROFILE --region eu-west-1 --output text \
+    --query "apps[?name=='$name'].appArn")
+  until aws wafv2 associate-web-acl --profile $PROFILE --region us-east-1 --web-acl-arn "$ACL" --resource-arn "$app"; do
+    sleep 60
+  done
+  until [ "$(aws amplify get-app --profile $PROFILE --region eu-west-1 --app-id "${app##*/}" \
+    --query app.wafConfiguration.wafStatus --output text)" = "ASSOCIATION_SUCCESS" ]; do
+    sleep 15
+  done
+done
+```
+
+Turning it off needs no workaround: its detach step is already by hand.
+
+### Rehearsal
+
+While the WAF is off, nothing exercises this path. Run the whole runbook on development, both steps on
+and then off, whenever the Amplify rewrite, the BFF's authorizers or the Next.js version change. Deploy the
+platform from a branch that is never merged: a merge to `main` redeploys development with the WAF off.
+While development requires the header, signing in from a local `next dev` against development fails,
+because the Next.js rewrite cannot add the header. Last rehearsed on development on 2026-12-06.
+
 ## Usage
 
 Other repositories read the parameters under `/avila-labs/<env-slug>/cdk-platform-infra/` at deploy
 time: `dns/*`, `acm/*`, `waf/*`, `cognito/*` and `events/*`. Today
 [`cdk-bff-subscriptions`](https://github.com/chocala-cloud/cdk-bff-subscriptions) reads the Cognito
-parameters and the zone name, and [`web-subscriptions`](https://github.com/chocala-cloud/web-subscriptions)
-reads the web ACL's ARN. Each parameter is defined next to the resource it describes, in
+parameters, the zone name and the WAF's origin-verify mode and secret name, and
+[`web-subscriptions`](https://github.com/chocala-cloud/web-subscriptions) reads the web ACL's ARN and the
+secret name. Each parameter is defined next to the resource it describes, in
 [`infra/stacks/`](infra/stacks). To read one:
 
 ```bash
