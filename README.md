@@ -55,18 +55,18 @@ How each stack is built is described in its
 
 ## Costs
 
-Measured in AWS Cost Explorer for November 2026, in US dollars before tax:
+Measured in AWS Cost Explorer for November 2026, in US dollars, per environment:
 
-| What this repository creates                   | Development | Production |
-| ---------------------------------------------- | ----------: | ---------: |
-| Route 53 hosted zone                           |        0.50 |       0.51 |
-| Secrets Manager: origin-verify and its replica |        0.80 |       0.80 |
-| Cognito, SES, EventBridge, ACM, the dashboard  |       <0.01 |      <0.01 |
-| **This repository**                            |    **1.30** |   **1.31** |
+| Service and resource                                 | Development | Production |
+| ---------------------------------------------------- | ----------: | ---------: |
+| Route 53: the hosted zone                            |        0.50 |       0.51 |
+| Secrets Manager: origin-verify and its replica       |        0.80 |       0.80 |
+| Cognito, SES, EventBridge, ACM and the dashboard     |       <0.01 |      <0.01 |
+| **This repository**                                  |    **1.30** |   **1.31** |
+| The whole account, every repository and tax included |        4.56 |       4.49 |
 
-The whole account, every repository and tax included, cost 4.56 in development and 4.49 in production.
-The split is by service: the `Project` tag on every stack is not yet a cost allocation tag, so Cost
-Explorer cannot group by repository.
+The split is by service, because the `Project` tag on every stack is not yet a cost allocation tag, so
+Cost Explorer cannot group by repository. Every figure but the last row is before tax.
 
 ## Getting started
 
