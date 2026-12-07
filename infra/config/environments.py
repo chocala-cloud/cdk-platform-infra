@@ -52,6 +52,6 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
             custom_domain_enabled=True,
         ),
         waf=WafConfig(enabled=False, origin_verify="off", rules_action="count", rate_limit=600, rate_window_sec=60),
-        github=GithubConfig(deploy_ref="refs/tags/v*", deploy_environment="production", deploy_actor_id="12084834"),
+        github=GithubConfig(deploy_environment="production", deploy_actor_id="12084834"),
     ),
 }

@@ -66,9 +66,9 @@ def test_cognito_sends_email_through_ses_everywhere() -> None:
         assert config.cognito.ses_email_enabled is True
 
 
-def test_github_deploys_main_in_dev_and_owner_tags_approved_in_prod() -> None:
+def test_github_deploys_main_in_dev_and_owner_runs_approved_in_prod() -> None:
     development = environments["DEVELOPMENT"].github
     production = environments["PRODUCTION"].github
 
     assert (development.deploy_ref, development.deploy_environment, development.deploy_actor_id) == ("refs/heads/main", None, None)
-    assert (production.deploy_ref, production.deploy_environment, production.deploy_actor_id) == ("refs/tags/v*", "production", "12084834")
+    assert (production.deploy_ref, production.deploy_environment, production.deploy_actor_id) == (None, "production", "12084834")
