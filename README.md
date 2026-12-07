@@ -88,15 +88,16 @@ Commands verified on 2026-12-06.
 
 GitHub Actions deploys the `Platform*` stacks:
 
-| When                               | Workflow                                         | What it does                                             |
-| ---------------------------------- | ------------------------------------------------ | -------------------------------------------------------- |
-| A pull request                     | [CI](.github/workflows/ci.yml)                   | `make check`                                             |
-| A pull request                     | [CDK diff](.github/workflows/cdk-diff.yml)       | The development and production diffs, in the job summary |
-| A merge to `main`                  | [Deploy DEV](.github/workflows/deploy-dev.yml)   | Tests, then deploys `Platform*-development`              |
-| A `v*.*.*` tag pushed by the owner | [Deploy PROD](.github/workflows/deploy-prod.yml) | Tests, the diff, then deploys `Platform*-production`     |
+| When                               | Workflow                                         | What it does                                                                            |
+| ---------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| A pull request                     | [CI](.github/workflows/ci.yml)                   | `make check`                                                                            |
+| A pull request                     | [CDK diff](.github/workflows/cdk-diff.yml)       | The development and production diffs, in the job summary                                |
+| A merge to `main`                  | [Deploy DEV](.github/workflows/deploy-dev.yml)   | Tests, then deploys `Platform*-development`                                             |
+| A `v*.*.*` tag pushed by the owner | [Deploy PROD](.github/workflows/deploy-prod.yml) | Waits for the owner's approval, then tests, the diff and deploys `Platform*-production` |
 
 - **Credentials.** The workflows assume the roles in `GithubAccessPlatform-<env-slug>` through GitHub
-  OIDC; no AWS key is stored anywhere. The production role trusts only tags pushed by the owner.
+  OIDC; no AWS key is stored anywhere. The production deploy waits for the owner's approval in the GitHub
+  environment `production`, and its role trusts only runs the owner started.
 - **Destructive changes** (a replacement or a deletion) fail in CI on purpose
   (`--require-approval destructive`) and are deployed from a workstation with `make deploy-dev` or
   `make deploy-prod`, through the AWS SSO profiles `avila-labs-dev` and `avila-labs-prod`. A new zone

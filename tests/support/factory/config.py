@@ -90,10 +90,11 @@ def create_waf(
 
 def create_github(
     *,
-    deploy_ref: str = TEST_DEPLOY_REF,
+    deploy_ref: str | None = TEST_DEPLOY_REF,
+    deploy_environment: str | None = None,
     deploy_actor_id: str | None = None,
 ) -> GithubConfig:
-    return GithubConfig(deploy_ref=deploy_ref, deploy_actor_id=deploy_actor_id)
+    return GithubConfig(deploy_ref=deploy_ref, deploy_environment=deploy_environment, deploy_actor_id=deploy_actor_id)
 
 
 def create_config(
