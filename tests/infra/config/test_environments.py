@@ -66,6 +66,11 @@ def test_cognito_sends_email_through_ses_everywhere() -> None:
         assert config.cognito.ses_email_enabled is True
 
 
+def test_only_dev_logs_bus_events() -> None:
+    assert environments["DEVELOPMENT"].log_bus_events is True
+    assert environments["PRODUCTION"].log_bus_events is False
+
+
 def test_github_deploys_main_in_dev_and_owner_runs_approved_in_prod() -> None:
     development = environments["DEVELOPMENT"].github
     production = environments["PRODUCTION"].github
