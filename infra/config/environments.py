@@ -33,6 +33,7 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
         ),
         waf=WafConfig(enabled=False, origin_verify="off", rules_action="count", rate_limit=300, rate_window_sec=60),
         github=GithubConfig(deploy_ref="refs/heads/main"),
+        log_bus_events=True,
     ),
     "PRODUCTION": EnvironmentConfig(
         env="PRODUCTION",
@@ -53,5 +54,6 @@ environments: dict[EnvironmentName, EnvironmentConfig] = {
         ),
         waf=WafConfig(enabled=False, origin_verify="off", rules_action="count", rate_limit=600, rate_window_sec=60),
         github=GithubConfig(deploy_environment="production", deploy_actor_id="12084834"),
+        log_bus_events=False,
     ),
 }

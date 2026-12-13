@@ -27,4 +27,4 @@ paths:
 | publishes | `/avila-labs/<env-slug>/cdk-platform-infra/acm/wildcard-certificate-arn`                         | none yet                                 |
 | publishes | `/avila-labs/<env-slug>/cdk-platform-infra/cognito/user-pool-arn`                                | none yet                                 |
 | publishes | `/avila-labs/<env-slug>/cdk-platform-infra/dns/zone-id`                                          | none yet                                 |
-| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/events/bus-arn`                                       | none yet                                 |
+| publishes | `/avila-labs/<env-slug>/cdk-platform-infra/events/bus-arn`                                       | cdk-modulith-core                        |

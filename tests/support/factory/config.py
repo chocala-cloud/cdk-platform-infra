@@ -105,6 +105,7 @@ def create_config(
     cognito: CognitoConfig | None = None,
     waf: WafConfig | None = None,
     github: GithubConfig | None = None,
+    log_bus_events: bool = False,
 ) -> EnvironmentConfig:
     return EnvironmentConfig(
         env=env,
@@ -115,4 +116,5 @@ def create_config(
         cognito=cognito or create_cognito(),
         waf=waf or create_waf(),
         github=github or create_github(),
+        log_bus_events=log_bus_events,
     )

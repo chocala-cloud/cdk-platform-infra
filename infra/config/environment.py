@@ -20,6 +20,7 @@ class EnvironmentConfig:
     waf: WafConfig
     cognito: CognitoConfig
     github: GithubConfig
+    log_bus_events: bool
 
     def __post_init__(self) -> None:
         # The slug builds SSM paths, secret names and stack names: always the lowercase name

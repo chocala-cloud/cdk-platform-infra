@@ -44,7 +44,9 @@ under `/avila-labs/<env-slug>/cdk-platform-infra/`.
   certificate, and SES, which sends the sign-up and recovery email from `mail.<zone>` with SPF, DKIM and
   DMARC.
 - **`PlatformCloudWatch`** draws the email-delivery dashboard; **`PlatformBus`** is the EventBridge bus
-  for domain events, which nothing publishes on yet.
+  for domain events, which nothing publishes on yet. Its archive keeps every event indefinitely, so a new
+  consumer can replay the earlier ones; in development a rule also writes every event to the log group
+  `/aws/events/chocala-web-event-bus-development`, because an archive can be replayed but not read.
 - **`GithubAccessPlatform`** holds the roles GitHub Actions assumes through OIDC to diff and deploy.
 
 The whole system, current and target, is drawn in the context repository's
